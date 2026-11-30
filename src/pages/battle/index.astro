@@ -1,0 +1,19 @@
+---
+import BaseLayout from '@/layouts/BaseLayout.astro';
+import { BRAND } from '@config/brand';
+import { QuizBattleView } from '@features/battle/QuizBattleView';
+---
+
+<BaseLayout
+  title={`1v1 কুইজ ব্যাটল এরিনা — ${BRAND.nameBn}`}
+  description="বন্ধু বা AI বটের সাথে HSC, SSC ও Admission MCQ-এর লাইভ 1v1 কুইজ ব্যাটল খেলো এবং ভিক্টরি মিম শেয়ার করো।"
+  canonicalPath="/battle"
+>
+  <nav class="breadcrumb-nav" aria-label="ব্রেডক্রাম্ব">
+    <a href="/">হোম</a>
+    <span aria-hidden="true">/</span>
+    <span>1v1 ব্যাটল</span>
+  </nav>
+
+  <QuizBattleView client:load />
+</BaseLayout>
