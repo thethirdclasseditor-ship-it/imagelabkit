@@ -1,0 +1,115 @@
+---
+import BaseLayout from '@/layouts/BaseLayout.astro';
+import { BRAND } from '@config/brand';
+import { DoubtThreadView } from '@features/doubts/DoubtThreadView';
+import { fetchDoubtWithAnswers, UUID_REGEX } from '@lib/doubtsClient';
+import { buildQaPageSchema, sanitizePlainProse } from '@lib/safeMarkdown';
+
+export const prerender = false;
+
+const doubtId = Astro.params.id ?? '';
+const isValidUuid = UUID_REGEX.test(doubtId);
+
+const result = isValidUuid
+  ? await fetchDoubtWithAnswers(doubtId)
+  : { doubt: null, answers: [], error: null, configured: true };
+
+const doubt = result.doubt;
+const answers = result.answers;
+
+if (!doubt) {
+  // Genuine HTTP 404 response per Google Search Central 404 guidance (never soft-redirect to home)
+  Astro.response.status = 404;
+}
+
+const canonicalPath = doubt ? `/doubts/${doubt.id}` : Astro.url.pathname;
+const fullUrl = new URL(canonicalPath, BRAND.siteUrl).toString();
+
+const structuredData = doubt
+  ? [
+      {
+        '@context': 'https://schema.org',
+        '@type': 'BreadcrumbList',
+        itemListElement: [
+          { '@type': 'ListItem', position: 1, name: BRAND.nameBn, item: BRAND.siteUrl },
+          {
+            '@type': 'ListItem',
+            position: 2,
+            name: 'ডাউট ফোরাম',
+            item: new URL('/doubts', BRAND.siteUrl).toString(),
+          },
+          {
+            '@type': 'ListItem',
+            position: 3,
+            name: doubt.title,
+            item: fullUrl,
+          },
+        ],
+      },
+      buildQaPageSchema({
+        id: doubt.id,
+        url: fullUrl,
+        title: doubt.title,
+        body: doubt.body,
+        authorName: doubt.author_name,
+        upvoteCount: doubt.upvote_count,
+        createdAt: doubt.created_at,
+        answers: answers.map((a) => ({
+          id: a.id,
+          body: a.body,
+          authorName: a.author_name,
+          upvoteCount: a.upvote_count,
+          isVerified: a.is_verified,
+          createdAt: a.created_at,
+        })),
+      }),
+    ]
+  : undefined;
+
+const pageTitle = doubt
+  ? `${doubt.title} — ${doubt.subject_title_bn} | ${BRAND.nameBn}`
+  : `প্রশ্নটি পাওয়া যায়নি (404) — ${BRAND.nameBn}`;
+
+const pageDesc = doubt
+  ? sanitizePlainProse(doubt.body).slice(0, 155)
+  : 'এই ডাউট প্রশ্নটি খুঁজে পাওয়া যায়নি বা মুছে ফেলা হয়েছে।';
+---
+
+<BaseLayout
+  title={pageTitle}
+  description={pageDesc}
+  canonicalPath={canonicalPath}
+  noindex={!doubt}
+  structuredData={structuredData}
+>
+  <nav class="breadcrumb-nav" aria-label="ব্রেডক্রাম্ব">
+    <a href="/">হোম</a>
+    <span aria-hidden="true">/</span>
+    <a href="/doubts">ডাউট ফোরাম</a>
+    {doubt && (
+      <>
+        <span aria-hidden="true">/</span>
+        <span>{doubt.subject_title_bn}</span>
+      </>
+    )}
+  </nav>
+
+  {doubt ? (
+    <DoubtThreadView
+      client:load
+      initialDoubt={doubt}
+      initialAnswers={answers}
+    />
+  ) : (
+    <section class="ev-card not-found-wrap">
+      <p style="margin: 0 0 6px; font-size: 2rem; font-weight: 700; color: var(--accent-primary);">
+        ৪০৪
+      </p>
+      <h1 style="margin: 0 0 10px; font-size: 1.2rem;">প্রশ্নটি পাওয়া যায়নি</h1>
+      <p style="margin: 0 0 20px; color: var(--text-secondary); font-size: 0.92rem;">
+        এই ডাউট থ্রেডটি হয়তো মুছে ফেলা হয়েছে অথবা লিংকটি সঠিক নয়।
+      </p>
+      <a href="/doubts" class="primary-btn">ডাউট ফোরামে ফিরে যাও</a>
+    </section>
+  )}
+</BaseLayout>
