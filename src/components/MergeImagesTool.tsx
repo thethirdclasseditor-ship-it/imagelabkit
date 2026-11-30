@@ -1,4 +1,5 @@
 import React, { useState, useRef, useEffect, useCallback } from 'react';
+import { normalizeImageBlob } from '../engine/imageEngine';
 
 type MergeMode = 'horizontal' | 'vertical' | 'nid-a4' | 'grid';
 type OutputFormat = 'jpeg' | 'png' | 'webp' | 'pdf';
@@ -14,6 +15,11 @@ interface ImageItem {
 }
 
 const MAX_CANVAS_EDGE = 4096;
+const SUPPORTED_IMAGE_EXT = /\.(jpe?g|jfif|png|webp|avif|gif|bmp|heic|heif)$/i;
+
+function isSupportedImageFile(file: File): boolean {
+  return file.type.startsWith('image/') || SUPPORTED_IMAGE_EXT.test(file.name);
+}
 
 function formatBytes(bytes: number): string {
   if (bytes < 1024) return `${bytes} B`;
@@ -121,21 +127,25 @@ export default function MergeImagesTool() {
 
   const fileInputRef = useRef<HTMLInputElement>(null);
   const itemsRef = useRef<ImageItem[]>([]);
+  const previewUrlRef = useRef<string>('');
+  const downloadUrlRef = useRef<string>('');
   itemsRef.current = items;
 
   const loadFiles = useCallback(async (fileList: FileList | File[]) => {
     setError('');
-    const incoming = Array.from(fileList).filter((f) => f.type.startsWith('image/'));
+    const incoming = Array.from(fileList).filter(isSupportedImageFile);
     if (incoming.length === 0) {
-      setError('Please select valid image files (JPG, PNG, WEBP, AVIF).');
+      setError('Please select valid image files (JPG, PNG, WEBP, AVIF, HEIC).');
       return;
     }
 
     const loaded: ImageItem[] = [];
 
     for (const file of incoming) {
+      let url = '';
       try {
-        const url = URL.createObjectURL(file);
+        const normalized = await normalizeImageBlob(file);
+        url = URL.createObjectURL(normalized);
         const img = await new Promise<HTMLImageElement>((resolve, reject) => {
           const el = new Image();
           el.onload = () => resolve(el);
@@ -153,6 +163,7 @@ export default function MergeImagesTool() {
           rotation: 0,
         });
       } catch {
+        if (url) URL.revokeObjectURL(url);
         setError('One or more images could not be decoded.');
       }
     }
@@ -167,17 +178,21 @@ export default function MergeImagesTool() {
     const onPaste = (e: ClipboardEvent) => {
       const files = e.clipboardData?.files;
       if (files && files.length > 0) {
-        loadFiles(files);
+        void loadFiles(files);
       }
     };
     window.addEventListener('paste', onPaste);
     return () => window.removeEventListener('paste', onPaste);
   }, [loadFiles]);
 
-  // Cleanup image object URLs on unmount
+  // Cleanup all object URLs on unmount
   useEffect(() => {
     return () => {
       itemsRef.current.forEach((item) => URL.revokeObjectURL(item.url));
+      if (previewUrlRef.current) URL.revokeObjectURL(previewUrlRef.current);
+      if (downloadUrlRef.current && downloadUrlRef.current !== previewUrlRef.current) {
+        URL.revokeObjectURL(downloadUrlRef.current);
+      }
     };
   }, []);
 
@@ -230,14 +245,16 @@ export default function MergeImagesTool() {
   // Live Canvas & Export Rendering
   useEffect(() => {
     if (items.length === 0) {
-      setPreviewUrl((old) => {
-        if (old) URL.revokeObjectURL(old);
-        return '';
-      });
-      setDownloadUrl((old) => {
-        if (old) URL.revokeObjectURL(old);
-        return '';
-      });
+      if (previewUrlRef.current) {
+        URL.revokeObjectURL(previewUrlRef.current);
+        previewUrlRef.current = '';
+      }
+      if (downloadUrlRef.current) {
+        URL.revokeObjectURL(downloadUrlRef.current);
+        downloadUrlRef.current = '';
+      }
+      setPreviewUrl('');
+      setDownloadUrl('');
       setOutputDims({ w: 0, h: 0 });
       setOutputSize(0);
       return;
@@ -422,7 +439,11 @@ export default function MergeImagesTool() {
         const previewBlob = await new Promise<Blob | null>((resolve) =>
           canvas.toBlob(resolve, previewMime, 0.9)
         );
-        if (!previewBlob || cancelled) return;
+        if (!previewBlob || cancelled) {
+          canvas.width = 0;
+          canvas.height = 0;
+          return;
+        }
 
         let finalBlob: Blob = previewBlob;
 
@@ -430,6 +451,8 @@ export default function MergeImagesTool() {
           const jpgBlob = await new Promise<Blob | null>((resolve) =>
             canvas.toBlob(resolve, 'image/jpeg', quality / 100)
           );
+          canvas.width = 0;
+          canvas.height = 0;
           if (!jpgBlob || cancelled) return;
 
           const { PDFDocument } = await import('pdf-lib');
@@ -453,7 +476,7 @@ export default function MergeImagesTool() {
           const page = pdfDoc.addPage([pageW, pageH]);
           page.drawImage(embedded, { x: 0, y: 0, width: pageW, height: pageH });
           const pdfBytes = await pdfDoc.save();
-          finalBlob = new Blob([pdfBytes], { type: 'application/pdf' });
+          finalBlob = new Blob([pdfBytes.slice().buffer], { type: 'application/pdf' });
         } else {
           const mime =
             format === 'png'
@@ -464,6 +487,8 @@ export default function MergeImagesTool() {
           const outBlob = await new Promise<Blob | null>((resolve) =>
             canvas.toBlob(resolve, mime, quality / 100)
           );
+          canvas.width = 0;
+          canvas.height = 0;
           if (!outBlob || cancelled) return;
           finalBlob = outBlob;
         }
@@ -474,14 +499,15 @@ export default function MergeImagesTool() {
         const nextDownload =
           finalBlob === previewBlob ? nextPreview : URL.createObjectURL(finalBlob);
 
-        setPreviewUrl((old) => {
-          if (old) URL.revokeObjectURL(old);
-          return nextPreview;
-        });
-        setDownloadUrl((old) => {
-          if (old && old !== nextPreview) URL.revokeObjectURL(old);
-          return nextDownload;
-        });
+        if (previewUrlRef.current) URL.revokeObjectURL(previewUrlRef.current);
+        if (downloadUrlRef.current && downloadUrlRef.current !== previewUrlRef.current) {
+          URL.revokeObjectURL(downloadUrlRef.current);
+        }
+        previewUrlRef.current = nextPreview;
+        downloadUrlRef.current = nextDownload;
+
+        setPreviewUrl(nextPreview);
+        setDownloadUrl(nextDownload);
         setOutputDims({ w: finalW, h: finalH });
         setOutputSize(finalBlob.size);
       } catch {
@@ -554,7 +580,7 @@ export default function MergeImagesTool() {
         onDrop={(e) => {
           e.preventDefault();
           setIsDragging(false);
-          if (e.dataTransfer.files?.length) loadFiles(e.dataTransfer.files);
+          if (e.dataTransfer.files?.length) void loadFiles(e.dataTransfer.files);
         }}
         onClick={() => fileInputRef.current?.click()}
         className={`studio-card rounded-3xl border-2 border-dashed transition-all cursor-pointer text-center ${
@@ -568,12 +594,12 @@ export default function MergeImagesTool() {
         <input
           ref={fileInputRef}
           type="file"
-          accept="image/*"
+          accept="image/*,.heic,.heif,.avif,.jfif"
           multiple
           className="hidden"
           onChange={(e) => {
             if (e.target.files?.length) {
-              loadFiles(e.target.files);
+              void loadFiles(e.target.files);
               e.target.value = '';
             }
           }}
@@ -592,7 +618,7 @@ export default function MergeImagesTool() {
               : `Add more images (${items.length} added)`}
           </p>
           <p className="text-xs text-zinc-500">
-            Unlimited images · JPG, PNG, WEBP, AVIF · 100% private in your browser
+            Unlimited images · JPG, PNG, WEBP, AVIF, HEIC · 100% private in your browser
           </p>
         </div>
       </div>
