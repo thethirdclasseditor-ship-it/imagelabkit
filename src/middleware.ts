@@ -14,7 +14,7 @@ const SSR_SECURITY_HEADERS: ReadonlyArray<readonly [string, string]> = [
   ],
   ['Cross-Origin-Opener-Policy', 'same-origin'],
   [
-    'Content-Security-Policy-Report-Only',
+    'Content-Security-Policy',
     "default-src 'self'; script-src 'self' https://challenges.cloudflare.com https://static.cloudflareinsights.com; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https:; font-src 'self'; connect-src 'self' https://*.supabase.co wss://*.supabase.co https://cloudflareinsights.com https://*.ingest.sentry.io; frame-src https://challenges.cloudflare.com; object-src 'none'; base-uri 'self'; frame-ancestors 'none'; upgrade-insecure-requests;",
   ],
 ];
