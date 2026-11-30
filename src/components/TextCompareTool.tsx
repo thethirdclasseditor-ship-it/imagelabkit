@@ -1,4 +1,5 @@
 import React, { useState, useRef, useEffect, useMemo } from 'react';
+import { extractDocumentText } from '../engine/pdfEngine';
 
 type CompareMode = 'lines' | 'words' | 'chars';
 type ViewLayout = 'split' | 'unified';
@@ -30,6 +31,9 @@ It works 100% locally in your browser without uploading files.
 Supported tools include Merge PDF, Compress PDF, Word Counter, and Text Compare.
 বাংলা এবং ইংরেজি উভয় ভাষাতেই লেখার পার্থক্য নিখুঁতভাবে বের করা যায়।
 Added a brand new line at the bottom for comparison.`;
+
+const FILE_ACCEPT =
+  '.txt,.md,.csv,.json,.xml,.html,.css,.js,.ts,.tsx,.py,.java,.log,.docx,.odt,.pdf,text/plain,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document';
 
 function normalizeForCompare(str: string, ignoreCase: boolean, ignoreWhitespace: boolean): string {
   let out = str;
@@ -239,6 +243,7 @@ export default function TextCompareTool() {
   const [copiedState, setCopiedState] = useState<string>('');
   const [downloadUrl, setDownloadUrl] = useState<string>('');
   const [dragSide, setDragSide] = useState<'left' | 'right' | null>(null);
+  const [loadingSide, setLoadingSide] = useState<'left' | 'right' | null>(null);
   const [fileError, setFileError] = useState<string>('');
 
   const leftFileRef = useRef<HTMLInputElement>(null);
@@ -311,16 +316,22 @@ export default function TextCompareTool() {
     return () => URL.revokeObjectURL(next);
   }, [diffReport]);
 
-  const handleFileUpload = (file: File, side: 'left' | 'right') => {
+  const handleFileUpload = async (file: File, side: 'left' | 'right') => {
     setFileError('');
-    const reader = new FileReader();
-    reader.onload = () => {
-      const content = typeof reader.result === 'string' ? reader.result : '';
+    setLoadingSide(side);
+    try {
+      const content = await extractDocumentText(file);
       if (side === 'left') setOriginalText(content);
       else setModifiedText(content);
-    };
-    reader.onerror = () => setFileError('Could not read the dropped file.');
-    reader.readAsText(file);
+    } catch (err) {
+      setFileError(
+        err instanceof Error
+          ? err.message
+          : 'Could not read this file. Upload a .docx, .pdf, .txt, .md, or source code file.'
+      );
+    } finally {
+      setLoadingSide((cur) => (cur === side ? null : cur));
+    }
   };
 
   const handleSwap = () => {
@@ -449,7 +460,7 @@ export default function TextCompareTool() {
         </div>
       )}
 
-      {/* Dual Text Input Area (Both sides support Drag & Drop) */}
+      {/* Dual Text Input Area (Both sides support Drag & Drop including .DOCX & .PDF) */}
       <div className="grid md:grid-cols-2 gap-4">
         {/* Original Text */}
         <div
@@ -467,7 +478,7 @@ export default function TextCompareTool() {
             e.preventDefault();
             setDragSide(null);
             const f = e.dataTransfer.files?.[0];
-            if (f) handleFileUpload(f, 'left');
+            if (f) void handleFileUpload(f, 'left');
           }}
         >
           <div className="flex items-center justify-between gap-2">
@@ -482,15 +493,20 @@ export default function TextCompareTool() {
               <input
                 ref={leftFileRef}
                 type="file"
-                accept=".txt,.md,.csv,.json,.xml,.html,.css,.js,.ts,.tsx,.py,.java,.log"
+                accept={FILE_ACCEPT}
                 className="hidden"
                 onChange={(e) => {
                   const f = e.target.files?.[0];
-                  if (f) { handleFileUpload(f, 'left'); e.target.value = ''; }
+                  if (f) { void handleFileUpload(f, 'left'); e.target.value = ''; }
                 }}
               />
-              <button type="button" onClick={() => leftFileRef.current?.click()} className="px-2.5 py-1 rounded-lg border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-900 hover:border-blue-500 text-[11px] font-semibold text-zinc-600 dark:text-zinc-300 cursor-pointer">
-                Upload File
+              <button
+                type="button"
+                disabled={loadingSide === 'left'}
+                onClick={() => leftFileRef.current?.click()}
+                className="px-2.5 py-1 rounded-lg border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-900 hover:border-blue-500 disabled:opacity-50 text-[11px] font-semibold text-zinc-600 dark:text-zinc-300 cursor-pointer"
+              >
+                {loadingSide === 'left' ? 'Reading…' : 'Upload File'}
               </button>
             </div>
           </div>
@@ -500,7 +516,7 @@ export default function TextCompareTool() {
             value={originalText}
             onChange={(e) => setOriginalText(e.target.value)}
             rows={10}
-            placeholder="Paste original text, code, or drag & drop a .TXT / .MD / code file here…"
+            placeholder="Paste original text, code, or drag & drop a .DOCX, .PDF, .TXT, or .MD file here…"
             spellCheck={false}
             className="w-full rounded-2xl border border-zinc-200/80 dark:border-zinc-800 bg-zinc-50/70 dark:bg-zinc-950/70 p-3.5 text-xs sm:text-[13.5px] leading-relaxed text-zinc-900 dark:text-zinc-100 font-mono focus:outline-none focus:ring-2 focus:ring-blue-500/40 resize-y"
           />
@@ -508,7 +524,7 @@ export default function TextCompareTool() {
           {dragSide === 'left' && (
             <div className="pointer-events-none absolute inset-3 rounded-2xl border-2 border-dashed border-blue-500 bg-white/85 dark:bg-zinc-900/85 backdrop-blur-xs flex flex-col items-center justify-center gap-1.5 text-center">
               <p className="text-xs sm:text-sm font-bold text-blue-600 dark:text-blue-400">Drop file into Original Text</p>
-              <p className="text-[11px] text-zinc-500">.TXT, .MD, .JSON, .CSV, or source code</p>
+              <p className="text-[11px] text-zinc-500">.DOCX, .PDF, .ODT, .TXT, .MD, .JSON, or source code</p>
             </div>
           )}
         </div>
@@ -529,7 +545,7 @@ export default function TextCompareTool() {
             e.preventDefault();
             setDragSide(null);
             const f = e.dataTransfer.files?.[0];
-            if (f) handleFileUpload(f, 'right');
+            if (f) void handleFileUpload(f, 'right');
           }}
         >
           <div className="flex items-center justify-between gap-2">
@@ -544,15 +560,20 @@ export default function TextCompareTool() {
               <input
                 ref={rightFileRef}
                 type="file"
-                accept=".txt,.md,.csv,.json,.xml,.html,.css,.js,.ts,.tsx,.py,.java,.log"
+                accept={FILE_ACCEPT}
                 className="hidden"
                 onChange={(e) => {
                   const f = e.target.files?.[0];
-                  if (f) { handleFileUpload(f, 'right'); e.target.value = ''; }
+                  if (f) { void handleFileUpload(f, 'right'); e.target.value = ''; }
                 }}
               />
-              <button type="button" onClick={() => rightFileRef.current?.click()} className="px-2.5 py-1 rounded-lg border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-900 hover:border-blue-500 text-[11px] font-semibold text-zinc-600 dark:text-zinc-300 cursor-pointer">
-                Upload File
+              <button
+                type="button"
+                disabled={loadingSide === 'right'}
+                onClick={() => rightFileRef.current?.click()}
+                className="px-2.5 py-1 rounded-lg border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-900 hover:border-blue-500 disabled:opacity-50 text-[11px] font-semibold text-zinc-600 dark:text-zinc-300 cursor-pointer"
+              >
+                {loadingSide === 'right' ? 'Reading…' : 'Upload File'}
               </button>
             </div>
           </div>
@@ -562,7 +583,7 @@ export default function TextCompareTool() {
             value={modifiedText}
             onChange={(e) => setModifiedText(e.target.value)}
             rows={10}
-            placeholder="Paste updated text or drag & drop a .TXT / .MD / code file here to compare…"
+            placeholder="Paste updated text or drag & drop a .DOCX, .PDF, .TXT, or .MD file here to compare…"
             spellCheck={false}
             className="w-full rounded-2xl border border-zinc-200/80 dark:border-zinc-800 bg-zinc-50/70 dark:bg-zinc-950/70 p-3.5 text-xs sm:text-[13.5px] leading-relaxed text-zinc-900 dark:text-zinc-100 font-mono focus:outline-none focus:ring-2 focus:ring-blue-500/40 resize-y"
           />
@@ -570,7 +591,7 @@ export default function TextCompareTool() {
           {dragSide === 'right' && (
             <div className="pointer-events-none absolute inset-3 rounded-2xl border-2 border-dashed border-blue-500 bg-white/85 dark:bg-zinc-900/85 backdrop-blur-xs flex flex-col items-center justify-center gap-1.5 text-center">
               <p className="text-xs sm:text-sm font-bold text-blue-600 dark:text-blue-400">Drop file into Modified Text</p>
-              <p className="text-[11px] text-zinc-500">.TXT, .MD, .JSON, .CSV, or source code</p>
+              <p className="text-[11px] text-zinc-500">.DOCX, .PDF, .ODT, .TXT, .MD, .JSON, or source code</p>
             </div>
           )}
         </div>
@@ -588,7 +609,7 @@ export default function TextCompareTool() {
             </div>
 
             <div className="flex items-center gap-2">
-              <button type="button" onClick={handleCopyDiff} className="px-3 py-1.5 rounded-xl border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-900 hover:border-blue-500 text-xs font-semibold text-zinc-800 dark:text-zinc-100 cursor-pointer transition">
+              <button type="button" onClick={() => void handleCopyDiff()} className="px-3 py-1.5 rounded-xl border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-900 hover:border-blue-500 text-xs font-semibold text-zinc-800 dark:text-zinc-100 cursor-pointer transition">
                 {copiedState === 'diff' ? 'Copied!' : 'Copy Diff'}
               </button>
               {downloadUrl && (
