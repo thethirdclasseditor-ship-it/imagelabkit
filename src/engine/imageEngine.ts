@@ -4,7 +4,14 @@ import type {
   EncoderName,
 } from './codec.worker';
 
-export type SupportedFormat = 'image/jpeg' | 'image/png' | 'image/webp';
+export type SupportedFormat =
+  | 'image/jpeg'
+  | 'image/png'
+  | 'image/webp'
+  | 'image/avif'
+  | 'image/bmp'
+  | 'image/x-icon';
+
 export type FitMode = 'contain' | 'cover' | 'stretch';
 
 export interface CropRect {
@@ -26,7 +33,7 @@ export interface EnhanceFilters {
 export interface ProcessOptions {
   format?: SupportedFormat;
   quality?: number;               // 0.1 to 1.0
-  targetSizeKB?: number;          // Max target KB (works for JPG, WEBP & PNG)
+  targetSizeKB?: number;          // Max target KB (works for JPG, WEBP, PNG, AVIF)
   width?: number;
   height?: number;
   maxSide?: number;               // Optional max longest-side cap (e.g. 2000 for PDFs)
@@ -47,7 +54,7 @@ export interface ProcessedImageResult {
   originalName: string;
   sourceFormat: string;
   outputFormat: string;
-  encoderUsed: EncoderName | 'Canvas';
+  encoderUsed: EncoderName | 'Canvas' | 'AVIF' | 'BMP' | 'ICO';
   originalSize: number;
   newSize: number;
   width: number;
@@ -60,7 +67,7 @@ export interface ProcessedImageResult {
 
 // Safe under iOS Safari's ~16.7M pixel hardware canvas cap (auto-scales smoothly without rejecting files)
 export const MAX_SAFE_CANVAS_PIXELS = 16_000_000;
-const IMAGE_EXT_REGEX = /\.(jpe?g|png|webp|avif|gif|bmp|heic|heif)$/i;
+const IMAGE_EXT_REGEX = /\.(jpe?g|jfif|png|webp|avif|gif|bmp|ico|svg|heic|heif)$/i;
 
 // ================= LAZY WEB WORKER BRIDGE =================
 let codecWorker: Worker | null = null;
@@ -104,12 +111,152 @@ function getCodecWorker(): Worker | null {
   return codecWorker;
 }
 
+// ================= PURE-TS BMP & ICO BINARY ENCODERS =================
+function encodeCanvasToBmp(canvas: HTMLCanvasElement): Blob {
+  const w = canvas.width;
+  const h = canvas.height;
+  const ctx = canvas.getContext('2d', { willReadFrequently: true });
+  if (!ctx) throw new Error('Browser Canvas 2D context is unavailable.');
+  const { data } = ctx.getImageData(0, 0, w, h);
+
+  const rowStride = Math.ceil((w * 3) / 4) * 4;
+  const pixelArraySize = rowStride * h;
+  const fileSize = 54 + pixelArraySize;
+  const buffer = new ArrayBuffer(fileSize);
+  const view = new DataView(buffer);
+  const bytes = new Uint8Array(buffer);
+
+  // BITMAPFILEHEADER (14 bytes)
+  view.setUint8(0, 0x42); // 'B'
+  view.setUint8(1, 0x4d); // 'M'
+  view.setUint32(2, fileSize, true);
+  view.setUint32(6, 0, true);
+  view.setUint32(10, 54, true);
+
+  // BITMAPINFOHEADER (40 bytes)
+  view.setUint32(14, 40, true);
+  view.setInt32(18, w, true);
+  view.setInt32(22, h, true); // positive = bottom-up
+  view.setUint16(26, 1, true); // planes
+  view.setUint16(28, 24, true); // 24-bit BGR
+  view.setUint32(30, 0, true); // BI_RGB (uncompressed)
+  view.setUint32(34, pixelArraySize, true);
+  view.setInt32(38, 2835, true); // ~72 DPI X
+  view.setInt32(42, 2835, true); // ~72 DPI Y
+  view.setUint32(46, 0, true);
+  view.setUint32(50, 0, true);
+
+  for (let y = 0; y < h; y++) {
+    const srcRow = (h - 1 - y) * w * 4;
+    const dstRow = 54 + y * rowStride;
+    for (let x = 0; x < w; x++) {
+      const si = srcRow + x * 4;
+      const di = dstRow + x * 3;
+      const alpha = data[si + 3] / 255;
+      bytes[di] = Math.round(data[si + 2] * alpha + 255 * (1 - alpha));     // B
+      bytes[di + 1] = Math.round(data[si + 1] * alpha + 255 * (1 - alpha)); // G
+      bytes[di + 2] = Math.round(data[si] * alpha + 255 * (1 - alpha));     // R
+    }
+  }
+
+  return new Blob([buffer], { type: 'image/bmp' });
+}
+
+async function encodeCanvasToIco(canvas: HTMLCanvasElement): Promise<Blob> {
+  let icoCanvas = canvas;
+  let tempCanvas: HTMLCanvasElement | null = null;
+
+  // ICO specification supports dimensions up to 256x256
+  if (canvas.width > 256 || canvas.height > 256) {
+    const scale = 256 / Math.max(canvas.width, canvas.height);
+    const nw = Math.max(1, Math.min(256, Math.round(canvas.width * scale)));
+    const nh = Math.max(1, Math.min(256, Math.round(canvas.height * scale)));
+    tempCanvas = document.createElement('canvas');
+    tempCanvas.width = nw;
+    tempCanvas.height = nh;
+    const tCtx = tempCanvas.getContext('2d');
+    if (!tCtx) throw new Error('Browser Canvas 2D context is unavailable.');
+    tCtx.imageSmoothingEnabled = true;
+    tCtx.imageSmoothingQuality = 'high';
+    tCtx.drawImage(canvas, 0, 0, nw, nh);
+    icoCanvas = tempCanvas;
+  }
+
+  const w = icoCanvas.width;
+  const h = icoCanvas.height;
+  const pngBlob = await canvasToBlob(icoCanvas, 'image/png', 1);
+
+  if (tempCanvas) {
+    tempCanvas.width = 0;
+    tempCanvas.height = 0;
+  }
+
+  const pngBytes = new Uint8Array(await pngBlob.arrayBuffer());
+  const totalSize = 22 + pngBytes.byteLength;
+  const buffer = new ArrayBuffer(totalSize);
+  const view = new DataView(buffer);
+  const out = new Uint8Array(buffer);
+
+  // ICONDIR (6 bytes)
+  view.setUint16(0, 0, true); // Reserved
+  view.setUint16(2, 1, true); // Type 1 = ICO
+  view.setUint16(4, 1, true); // 1 image entry
+
+  // ICONDIRENTRY (16 bytes)
+  view.setUint8(6, w >= 256 ? 0 : w); // 0 represents 256px in ICO header
+  view.setUint8(7, h >= 256 ? 0 : h);
+  view.setUint8(8, 0); // Color palette count
+  view.setUint8(9, 0); // Reserved
+  view.setUint16(10, 1, true); // Color planes
+  view.setUint16(12, 32, true); // Bits per pixel
+  view.setUint32(14, pngBytes.byteLength, true); // PNG payload size
+  view.setUint32(18, 22, true); // Offset to PNG payload
+
+  out.set(pngBytes, 22);
+  return new Blob([buffer], { type: 'image/x-icon' });
+}
+
 export async function encodeCanvasWithCodec(
   canvas: HTMLCanvasElement,
   format: SupportedFormat,
   quality: number,
   targetBytes?: number
-): Promise<{ blob: Blob; encoderUsed: EncoderName | 'Canvas'; targetHit: boolean }> {
+): Promise<{
+  blob: Blob;
+  encoderUsed: EncoderName | 'Canvas' | 'AVIF' | 'BMP' | 'ICO';
+  targetHit: boolean;
+}> {
+  if (format === 'image/bmp') {
+    const blob = encodeCanvasToBmp(canvas);
+    return {
+      blob,
+      encoderUsed: 'BMP',
+      targetHit: !targetBytes || blob.size <= targetBytes,
+    };
+  }
+
+  if (format === 'image/x-icon') {
+    const blob = await encodeCanvasToIco(canvas);
+    return {
+      blob,
+      encoderUsed: 'ICO',
+      targetHit: !targetBytes || blob.size <= targetBytes,
+    };
+  }
+
+  if (format === 'image/avif') {
+    const probe = await canvasToBlob(canvas, 'image/avif', quality);
+    if (probe.type === 'image/avif') {
+      if (targetBytes && targetBytes > 0) {
+        const avifRes = await nativeCanvasFallback(canvas, 'image/avif', quality, targetBytes);
+        return { ...avifRes, encoderUsed: 'AVIF' };
+      }
+      return { blob: probe, encoderUsed: 'AVIF', targetHit: true };
+    }
+    // Browser lacks native AVIF encoding: fall back cleanly to LibWebP WASM
+    return encodeCanvasWithCodec(canvas, 'image/webp', quality, targetBytes);
+  }
+
   const worker = getCodecWorker();
   if (worker) {
     const ctx = canvas.getContext('2d', { willReadFrequently: true });
@@ -164,18 +311,22 @@ export function detectSourceFormat(file: File): string {
   if (file.type === 'image/avif' || name.endsWith('.avif')) return 'AVIF';
   if (file.type === 'image/webp' || name.endsWith('.webp')) return 'WEBP';
   if (file.type === 'image/png' || name.endsWith('.png')) return 'PNG';
+  if (name.endsWith('.jfif')) return 'JFIF';
   if (file.type === 'image/jpeg' || name.endsWith('.jpg') || name.endsWith('.jpeg')) return 'JPG';
   if (file.type === 'image/gif' || name.endsWith('.gif')) return 'GIF';
   if (file.type === 'image/bmp' || name.endsWith('.bmp')) return 'BMP';
+  if (
+    file.type === 'image/x-icon' ||
+    file.type === 'image/vnd.microsoft.icon' ||
+    name.endsWith('.ico')
+  ) {
+    return 'ICO';
+  }
+  if (file.type === 'image/svg+xml' || name.endsWith('.svg')) return 'SVG';
   return 'IMG';
 }
 
 export function validateImageFile(file: File): string | null {
-  const isSvg =
-    file.type === 'image/svg+xml' || file.name.toLowerCase().endsWith('.svg');
-  if (isSvg) {
-    return `"${file.name}" is an SVG vector file. Please upload a raster image (JPG, PNG, WEBP, AVIF, or HEIC).`;
-  }
   const isImageMime = file.type.startsWith('image/');
   const isImageExt = IMAGE_EXT_REGEX.test(file.name);
   if (!isImageMime && !isImageExt) {
@@ -187,9 +338,20 @@ export function validateImageFile(file: File): string | null {
   return null;
 }
 
-/** Verifies actual magic-byte file headers */
+/** Verifies actual magic-byte file headers (including ICO and SVG XML verification) */
 export async function validateMagicBytes(file: File): Promise<string | null> {
   try {
+    const isSvg = file.type === 'image/svg+xml' || /\.svg$/i.test(file.name);
+    if (isSvg) {
+      const snippet = new TextDecoder('utf-8', { fatal: false }).decode(
+        await file.slice(0, 2048).arrayBuffer()
+      );
+      if (!/<svg[\s>]/i.test(snippet)) {
+        return `"${file.name}" does not contain a valid <svg> header.`;
+      }
+      return null;
+    }
+
     const headerBuf = await file.slice(0, 24).arrayBuffer();
     const b = new Uint8Array(headerBuf);
     if (b.length < 4) return `"${file.name}" is not a valid image file.`;
@@ -214,6 +376,11 @@ export async function validateMagicBytes(file: File): Promise<string | null> {
       (b[4] === 0x37 || b[4] === 0x39) &&
       b[5] === 0x61;
     const isBmp = b[0] === 0x42 && b[1] === 0x4d;
+    const isIco =
+      b[0] === 0x00 &&
+      b[1] === 0x00 &&
+      (b[2] === 0x01 || b[2] === 0x02) &&
+      b[3] === 0x00;
     const isWebp =
       b.length >= 12 &&
       b[0] === 0x52 &&
@@ -231,7 +398,7 @@ export async function validateMagicBytes(file: File): Promise<string | null> {
       b[6] === 0x79 &&
       b[7] === 0x70;
 
-    if (!isJpeg && !isPng && !isGif && !isBmp && !isWebp && !isIsoBmff) {
+    if (!isJpeg && !isPng && !isGif && !isBmp && !isIco && !isWebp && !isIsoBmff) {
       return `"${file.name}" does not match a valid image signature (renamed or unsupported file).`;
     }
 
@@ -250,8 +417,76 @@ export async function validateMagicBytes(file: File): Promise<string | null> {
   }
 }
 
-/** Decodes HEIC/HEIF using native browser fast-path first, falling back to modern heic-to/csp */
+/** Sanitizes SVG markup and ensures explicit pixel dimensions for reliable Canvas rendering */
+async function sanitizeSvgToBlob(file: File): Promise<Blob> {
+  const raw = await file.text();
+  const parser = new DOMParser();
+  const doc = parser.parseFromString(raw, 'image/svg+xml');
+  if (doc.querySelector('parsererror')) {
+    throw new Error(`Could not parse SVG "${file.name}".`);
+  }
+
+  const svgEl = doc.documentElement;
+  if (!svgEl || svgEl.localName.toLowerCase() !== 'svg') {
+    throw new Error(`"${file.name}" is not a valid SVG document.`);
+  }
+
+  // Strip executable scripts and inline event handlers
+  svgEl.querySelectorAll('script, foreignObject').forEach((n) => n.remove());
+  svgEl.querySelectorAll('*').forEach((el) => {
+    for (const attr of Array.from(el.attributes)) {
+      if (/^on/i.test(attr.name) || /^\s*javascript:/i.test(attr.value)) {
+        el.removeAttribute(attr.name);
+      }
+    }
+  });
+
+  if (!svgEl.getAttribute('xmlns')) {
+    svgEl.setAttribute('xmlns', 'http://www.w3.org/2000/svg');
+  }
+
+  const parsePx = (val: string | null): number => {
+    if (!val || val.includes('%')) return 0;
+    const n = parseFloat(val);
+    return Number.isFinite(n) && n > 0 ? n : 0;
+  };
+
+  let w = parsePx(svgEl.getAttribute('width'));
+  let h = parsePx(svgEl.getAttribute('height'));
+  const vb = (svgEl.getAttribute('viewBox') || '').trim().split(/[\s,]+/).map(Number);
+
+  if ((!w || !h) && vb.length === 4 && vb[2] > 0 && vb[3] > 0) {
+    w = vb[2];
+    h = vb[3];
+  }
+  if (!w || !h) {
+    w = 1024;
+    h = 1024;
+  }
+
+  // Upscale tiny vector icons (e.g., 24x24) to crisp 1024px longest edge for clean raster exports
+  const longest = Math.max(w, h);
+  if (longest < 512) {
+    const scale = 1024 / longest;
+    w = Math.round(w * scale);
+    h = Math.round(h * scale);
+  }
+
+  svgEl.setAttribute('width', String(Math.round(w)));
+  svgEl.setAttribute('height', String(Math.round(h)));
+
+  return new Blob([new XMLSerializer().serializeToString(svgEl)], {
+    type: 'image/svg+xml;charset=utf-8',
+  });
+}
+
+/** Normalizes HEIC/HEIF (native fast-path or heic-to/csp) and SVG files into Canvas-safe Blobs */
 export async function normalizeImageBlob(file: File): Promise<Blob> {
+  const isSvg = file.type === 'image/svg+xml' || /\.svg$/i.test(file.name);
+  if (isSvg) {
+    return sanitizeSvgToBlob(file);
+  }
+
   const isHeic =
     /\.(heic|heif)$/i.test(file.name) ||
     file.type === 'image/heic' ||
@@ -315,6 +550,9 @@ function getExtensionFromMime(mime: string): string {
   if (mime === 'image/jpeg') return 'jpg';
   if (mime === 'image/png') return 'png';
   if (mime === 'image/webp') return 'webp';
+  if (mime === 'image/avif') return 'avif';
+  if (mime === 'image/bmp') return 'bmp';
+  if (mime === 'image/x-icon' || mime === 'image/vnd.microsoft.icon') return 'ico';
   return 'jpg';
 }
 
@@ -433,7 +671,7 @@ function renderToCanvas(
   const ctx = canvas.getContext('2d', { willReadFrequently: true });
   if (!ctx) throw new Error('Browser Canvas 2D context is unavailable.');
 
-  if (format === 'image/jpeg' || options.fitMode === 'contain') {
+  if (format === 'image/jpeg' || format === 'image/bmp' || options.fitMode === 'contain') {
     ctx.fillStyle = '#FFFFFF';
     ctx.fillRect(0, 0, canvasW, canvasH);
   }
@@ -539,7 +777,8 @@ export async function downscaleForAI(file: File, maxSide = 2048): Promise<Blob> 
     normalized.type === 'image/png' ||
     normalized.type === 'image/webp' ||
     normalized.type === 'image/gif' ||
-    /\.(png|webp|gif)$/i.test(file.name);
+    normalized.type === 'image/svg+xml' ||
+    /\.(png|webp|gif|svg|ico)$/i.test(file.name);
 
   ctx.imageSmoothingEnabled = true;
   ctx.imageSmoothingQuality = 'high';
@@ -586,6 +825,20 @@ export async function processImage(
     targetW = Math.round((targetH * origW) / origH);
   }
 
+  const format: SupportedFormat =
+    options.format ||
+    (file.type === 'image/png' || file.type === 'image/webp'
+      ? (file.type as SupportedFormat)
+      : 'image/jpeg');
+
+  let icoScaledNote = false;
+  if (format === 'image/x-icon' && Math.max(targetW, targetH) > 256) {
+    const s = 256 / Math.max(targetW, targetH);
+    targetW = Math.max(1, Math.min(256, Math.round(targetW * s)));
+    targetH = Math.max(1, Math.min(256, Math.round(targetH * s)));
+    icoScaledNote = true;
+  }
+
   // Optional longest-side cap (used by Image to PDF to prevent mobile OOM)
   if (!lockDimensions && options.maxSide && options.maxSide > 0) {
     const longest = Math.max(targetW, targetH);
@@ -602,12 +855,6 @@ export async function processImage(
     targetW = Math.max(1, Math.floor(targetW * scale));
     targetH = Math.max(1, Math.floor(targetH * scale));
   }
-
-  const format: SupportedFormat =
-    options.format ||
-    (file.type === 'image/png' || file.type === 'image/webp'
-      ? (file.type as SupportedFormat)
-      : 'image/jpeg');
 
   const quality = options.quality ?? 0.85;
   const targetBytes =
@@ -647,6 +894,7 @@ export async function processImage(
       currH = nextH;
 
       canvas = renderToCanvas(img, currW, currH, format, {
+        hasExplicitBothDims: false,
         cropRect: options.cropRect,
         rotation: options.rotation,
         flipH: options.flipH,
@@ -679,8 +927,12 @@ export async function processImage(
 
   const actualMime = encoded.blob.type || format;
   let warning: string | undefined;
-  if (format === 'image/webp' && actualMime !== 'image/webp') {
+  if (format === 'image/avif' && actualMime !== 'image/avif') {
+    warning = `Browser does not support native AVIF encoding — saved as ${getExtensionFromMime(actualMime).toUpperCase()} instead.`;
+  } else if (format === 'image/webp' && actualMime !== 'image/webp') {
     warning = `Browser fallback saved as ${getExtensionFromMime(actualMime).toUpperCase()}.`;
+  } else if (icoScaledNote && lockDimensions) {
+    warning = `ICO supports up to 256×256px — scaled to ${finalW}×${finalH}.`;
   }
 
   const ext = getExtensionFromMime(actualMime);
