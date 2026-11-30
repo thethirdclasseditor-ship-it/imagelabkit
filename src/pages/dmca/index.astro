@@ -1,0 +1,37 @@
+---
+import BaseLayout from '@/layouts/BaseLayout.astro';
+import { BRAND } from '@config/brand';
+---
+
+<BaseLayout
+  title={`কপিরাইট ও টেকডাউন নীতি (DMCA & Copyright Act 2023) — ${BRAND.nameBn}`}
+  description="বাংলাদেশ কপিরাইট আইন ২০২৩ অনুযায়ী মেধাস্বত্ব সুরক্ষা ও কন্টেন্ট টেকডাউন প্রক্রিয়া।"
+  canonicalPath="/dmca"
+>
+  <nav class="breadcrumb-nav" aria-label="ব্রেডক্রাম্ব">
+    <a href="/">হোম</a>
+    <span aria-hidden="true">/</span>
+    <span>কপিরাইট ও টেকডাউন</span>
+  </nav>
+
+  <article class="ev-card legal-article">
+    <span class="hub-kicker">BANGLADESH COPYRIGHT ACT 2023</span>
+    <h1 class="hub-title">কপিরাইট ও টেকডাউন নীতি (DMCA Notice)</h1>
+    <p>
+      {BRAND.nameBn} ({BRAND.nameEn}) <strong>বাংলাদেশ কপিরাইট আইন, ২০২৩ (Copyright Act, 2023)</strong> এবং আন্তর্জাতিক মেধাস্বত্ব আইনের প্রতি পূর্ণ শ্রদ্ধাশীল। আমাদের ব্যাখ্যা, সূত্র সারসংক্ষেপ, UI ডিজাইন ও ভেক্টর গ্রাফিক্স নিজস্বভাবে প্রস্তুতকৃত।
+    </p>
+
+    <h2>অভিযোগ ও টেকডাউন প্রক্রিয়া (Notice &amp; Takedown)</h2>
+    <p>
+      আমাদের প্ল্যাটফর্মে বা ইউজার-পোস্টেড ডাউট ফোরামে তোমার কোনো কপিরাইটযুক্ত কন্টেন্ট অনুমতি ছাড়া ব্যবহৃত হয়েছে বলে মনে করলে নিচের তথ্যসহ <strong>{BRAND.supportEmail}</strong> ঠিকানায় ইমেইল করো:
+    </p>
+    <ul>
+      <li>কপিরাইটযুক্ত মূল কাজের স্পষ্ট বিবরণ ও মালিকানার প্রমাণ।</li>
+      <li>যে নির্দিষ্ট URL-এ কন্টেন্টটি রয়েছে তার সম্পূর্ণ লিংক।</li>
+      <li>তোমার নাম, যোগাযোগের ইমেইল এবং সদ্বিশ্বাসে প্রদত্ত ঘোষণা।</li>
+    </ul>
+    <p>
+      বৈধ অভিযোগ প্রাপ্তির ৪৮ ঘণ্টার মধ্যে আমরা সংশ্লিষ্ট কন্টেন্ট পর্যালোচনা করে অপসারণ বা সংশোধন করব।
+    </p>
+  </article>
+</BaseLayout>
