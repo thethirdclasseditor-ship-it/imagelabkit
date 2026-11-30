@@ -91,6 +91,15 @@ const MODE_TABS: { id: ToolMode; label: string; icon: React.ReactNode }[] = [
   { id: 'enhancer', label: 'Enhance', icon: <Sparkles className="w-3.5 h-3.5" aria-hidden="true" /> },
 ];
 
+const FORMAT_LABELS: Record<SupportedFormat, string> = {
+  'image/jpeg': 'JPG',
+  'image/webp': 'WEBP',
+  'image/png': 'PNG',
+  'image/avif': 'AVIF',
+  'image/bmp': 'BMP',
+  'image/x-icon': 'ICO',
+};
+
 const FORMAT_PILLS: { id: SupportedFormat; label: string; title: string; icon: React.ReactNode }[] = [
   {
     id: 'image/jpeg',
@@ -109,6 +118,24 @@ const FORMAT_PILLS: { id: SupportedFormat; label: string; title: string; icon: R
     label: 'PNG',
     title: 'PNG — Crisp & transparent',
     icon: <Layers className="w-3.5 h-3.5" aria-hidden="true" />,
+  },
+  {
+    id: 'image/avif',
+    label: 'AVIF',
+    title: 'AVIF — Ultra-compact next-gen web format',
+    icon: <Sparkles className="w-3.5 h-3.5" aria-hidden="true" />,
+  },
+  {
+    id: 'image/bmp',
+    label: 'BMP',
+    title: 'BMP — Uncompressed 24-bit bitmap',
+    icon: <Square className="w-3.5 h-3.5" aria-hidden="true" />,
+  },
+  {
+    id: 'image/x-icon',
+    label: 'ICO',
+    title: 'ICO — Windows & browser icon (up to 256×256)',
+    icon: <Monitor className="w-3.5 h-3.5" aria-hidden="true" />,
   },
 ];
 
@@ -407,7 +434,7 @@ export default function ToolWorkspace({
     const onPaste = (e: ClipboardEvent) => {
       const files = e.clipboardData?.files;
       if (!files || files.length === 0) return;
-      const hasImg = Array.from(files).some((f) => f.type.startsWith('image/'));
+      const hasImg = Array.from(files).some((f) => validateImageFile(f) === null);
       if (hasImg) {
         e.preventDefault();
         addFilesHandlerRef.current(files);
@@ -501,7 +528,8 @@ export default function ToolWorkspace({
     }
   };
 
-  const formatLabel = format === 'image/jpeg' ? 'JPG' : format === 'image/webp' ? 'WEBP' : 'PNG';
+  const formatLabel = FORMAT_LABELS[format] ?? 'JPG';
+  const supportsQuality = format !== 'image/bmp' && format !== 'image/x-icon';
   const hasActiveTargetKB =
     (mode === 'compressor' || mode === 'resizer') && Number(targetSizeKB) > 0;
 
@@ -510,7 +538,7 @@ export default function ToolWorkspace({
       <input
         ref={fileInputRef}
         type="file"
-        accept="image/*,.heic,.heif,.avif"
+        accept="image/*,.heic,.heif,.avif,.jfif,.ico,.svg,.bmp,.gif"
         multiple
         className="hidden"
         onChange={(e) => handleAddFiles(e.target.files)}
@@ -565,7 +593,7 @@ export default function ToolWorkspace({
             <div
               role="radiogroup"
               aria-label="Output format"
-              className="inline-flex bg-zinc-200/70 dark:bg-zinc-800 p-0.5 rounded-xl"
+              className="inline-flex flex-wrap gap-0.5 bg-zinc-200/70 dark:bg-zinc-800 p-0.5 rounded-xl"
             >
               {FORMAT_PILLS.map((pill) => {
                 const active = format === pill.id;
@@ -577,7 +605,7 @@ export default function ToolWorkspace({
                     aria-checked={active}
                     title={pill.title}
                     onClick={() => handleQuickFormatChange(pill.id)}
-                    className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-[10px] text-xs font-semibold transition cursor-pointer ${
+                    className={`inline-flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 rounded-[10px] text-xs font-semibold transition cursor-pointer ${
                       active
                         ? 'bg-white dark:bg-zinc-950 text-zinc-950 dark:text-white shadow-xs'
                         : 'text-zinc-600 hover:text-zinc-900'
@@ -606,7 +634,11 @@ export default function ToolWorkspace({
             )}
             {!hasActiveTargetKB && (mode === 'converter' || mode === 'compressor') && (
               <span className="hidden sm:inline-flex items-center px-2.5 py-1 rounded-lg bg-zinc-100 text-zinc-500 text-xs font-medium tabular-nums">
-                Quality {quality}%
+                {supportsQuality
+                  ? `Quality ${quality}%`
+                  : format === 'image/x-icon'
+                  ? 'Auto ≤ 256px'
+                  : 'Lossless 24-bit'}
               </span>
             )}
           </div>
@@ -636,7 +668,7 @@ export default function ToolWorkspace({
 
         {showSettings && (
           <div className="px-5 sm:px-7 py-5 bg-zinc-50/80 border-b border-zinc-200/80 space-y-5 animate-scale-in">
-            {(mode === 'converter' || mode === 'compressor') && !hasActiveTargetKB && (
+            {(mode === 'converter' || mode === 'compressor') && !hasActiveTargetKB && supportsQuality && (
               <div className="space-y-2.5">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <label htmlFor="pro-quality-slider" className="text-xs font-semibold text-zinc-700 tabular-nums">
@@ -682,7 +714,15 @@ export default function ToolWorkspace({
               </div>
             )}
 
-            {(mode === 'compressor' || mode === 'resizer') && (
+            {(mode === 'converter' || mode === 'compressor') && !supportsQuality && (
+              <p className="text-xs text-zinc-500">
+                {format === 'image/x-icon'
+                  ? 'ICO exports crisp transparent PNG-encoded icons automatically scaled up to 256×256px.'
+                  : 'BMP exports uncompressed 24-bit Windows bitmap files at full pixel fidelity.'}
+              </p>
+            )}
+
+            {(mode === 'compressor' || mode === 'resizer') && supportsQuality && (
               <div className="space-y-2.5">
                 <label htmlFor="pro-target-kb" className="block text-xs font-semibold text-zinc-700">
                   Max File Size (KB)
@@ -976,7 +1016,7 @@ export default function ToolWorkspace({
               </p>
 
               <p className="text-[11px] font-medium text-zinc-400 mt-3 tracking-wide uppercase">
-                JPG · PNG · WEBP · AVIF · HEIC · Unlimited batch files
+                JPG · PNG · WEBP · AVIF · HEIC · JFIF · SVG · ICO · BMP · Unlimited batch files
               </p>
             </div>
           </div>
