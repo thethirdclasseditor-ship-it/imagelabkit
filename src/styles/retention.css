@@ -1,0 +1,246 @@
+/* ==========================================================================
+   Sprint 4 Retention Suite — FSRS Review, Daily Heatmap, Meme Studio,
+   Tiered Leagues, Weakness Analytics & Adaptive Study Planner
+   ========================================================================== */
+
+/* FSRS Flashcard & 4-Grade Rating Dock */
+.fsrs-card-stage {
+  padding: 20px 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  min-height: 240px;
+  justify-content: space-between;
+}
+
+.fsrs-card-front {
+  font-size: 1.04rem;
+  font-weight: 700;
+  line-height: 1.55;
+  white-space: pre-line;
+}
+
+.fsrs-card-back {
+  padding: 14px;
+  border-radius: var(--radius-sm);
+  background: var(--bg-surface-soft);
+  border-left: 3px solid var(--accent-primary);
+  font-size: 0.94rem;
+  line-height: 1.6;
+  white-space: pre-line;
+}
+
+.fsrs-grade-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+
+@media (min-width: 640px) {
+  .fsrs-grade-grid {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+
+.fsrs-grade-btn {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  padding: 10px 8px;
+  border-radius: var(--radius-sm);
+  border: 1.5px solid var(--border-subtle);
+  background: var(--bg-surface);
+  color: var(--text-primary);
+  font-weight: 700;
+  font-size: 0.88rem;
+  transition: transform 0.12s ease, border-color 0.14s ease;
+}
+
+.fsrs-grade-btn:active {
+  transform: scale(0.97);
+}
+
+.fsrs-grade-btn.tone-danger {
+  border-color: var(--danger);
+  background: var(--danger-soft);
+  color: var(--danger);
+}
+
+.fsrs-grade-btn.tone-warning {
+  border-color: var(--warning);
+  background: var(--warning-soft);
+  color: var(--warning);
+}
+
+.fsrs-grade-btn.tone-success {
+  border-color: var(--success);
+  background: var(--success-soft);
+  color: var(--success);
+}
+
+.fsrs-grade-btn.tone-accent {
+  border-color: var(--accent-primary);
+  background: var(--accent-soft);
+  color: var(--accent-primary);
+}
+
+.fsrs-grade-interval {
+  font-size: 0.72rem;
+  font-weight: 600;
+  opacity: 0.88;
+}
+
+/* 28-Day Bangladesh Activity Heatmap */
+.heatmap-grid {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 6px;
+}
+
+.heatmap-cell {
+  aspect-ratio: 1 / 1;
+  border-radius: 8px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  font-size: 0.72rem;
+  font-weight: 700;
+  background: var(--bg-surface-soft);
+  color: var(--text-muted);
+  border: 1px solid var(--border-subtle);
+}
+
+.heatmap-cell.is-active {
+  background: var(--success);
+  color: #ffffff;
+  border-color: transparent;
+}
+
+.heatmap-cell.is-today {
+  box-shadow: 0 0 0 2px var(--accent-primary);
+}
+
+/* Stat Summary Tiles */
+.metric-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+
+@media (min-width: 680px) {
+  .metric-grid {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+
+.metric-tile {
+  padding: 13px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.metric-label {
+  font-size: 0.76rem;
+  color: var(--text-muted);
+  font-weight: 600;
+}
+
+.metric-value {
+  font-size: 1.2rem;
+  font-weight: 700;
+  color: var(--text-primary);
+}
+
+/* Meme Studio Preview Frame (Used in Sprint 4 Part B) */
+.meme-workspace {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 14px;
+}
+
+@media (min-width: 820px) {
+  .meme-workspace {
+    grid-template-columns: 1.05fr 0.95fr;
+    align-items: start;
+  }
+}
+
+.meme-canvas-frame {
+  width: 100%;
+  border-radius: var(--radius-md);
+  overflow: hidden;
+  border: 1px solid var(--border-strong);
+  background: var(--bg-surface-soft);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.meme-canvas-el {
+  width: 100%;
+  height: auto;
+  display: block;
+}
+
+/* Tiered Leaderboard Rows (Used in Sprint 4 Part B) */
+.league-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 11px 13px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border-subtle);
+  background: var(--bg-surface);
+}
+
+.league-row.is-me {
+  border-color: var(--accent-primary);
+  background: var(--accent-soft);
+}
+
+.league-rank-badge {
+  width: 30px;
+  height: 30px;
+  border-radius: 9px;
+  background: var(--bg-surface-soft);
+  font-weight: 700;
+  font-size: 0.82rem;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+/* Analytics & Planner Bars (Used in Sprint 4 Part B) */
+.weakness-bar-track {
+  height: 7px;
+  border-radius: var(--radius-pill);
+  background: var(--bg-surface-soft);
+  overflow: hidden;
+}
+
+.weakness-bar-fill {
+  height: 100%;
+  border-radius: var(--radius-pill);
+  transition: width 0.25s ease;
+}
+
+.planner-task-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 10px 12px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border-subtle);
+  background: var(--bg-surface);
+}
+
+.planner-task-row.is-done {
+  opacity: 0.68;
+}
