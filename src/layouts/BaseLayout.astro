@@ -10,6 +10,7 @@ import '@/styles/global.css';
 import '@/styles/study.css';
 import '@/styles/retention.css';
 import '@/styles/social.css';
+import '@/styles/admin.css';
 
 import { BRAND } from '@config/brand';
 import { ThemeToggle } from '@features/layout/ThemeToggle';
@@ -144,6 +145,17 @@ const safeJsonLd = (obj: Record<string, unknown>) =>
         </nav>
 
         <div class="header-actions">
+          <a
+            href="/settings"
+            class="icon-btn"
+            aria-label="সেটিংস ও অ্যাকাউন্ট"
+            title="সেটিংস ও অ্যাকাউন্ট"
+          >
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <circle cx="12" cy="12" r="3" />
+              <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.6.85 1 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1Z" />
+            </svg>
+          </a>
           <ThemeToggle client:load />
         </div>
       </div>
@@ -154,6 +166,25 @@ const safeJsonLd = (obj: Record<string, unknown>) =>
         <slot />
       </div>
     </main>
+
+    <footer class="site-footer">
+      <div class="container">
+        <div>
+          <strong>{BRAND.nameBn} ({BRAND.nameEn})</strong> — {BRAND.taglineBn}
+        </div>
+        <div class="footer-links">
+          <a href="/about">আমাদের সম্পর্কে</a>
+          <a href="/analytics">অ্যানালিটিক্স</a>
+          <a href="/planner">স্টাডি প্ল্যানার</a>
+          <a href="/meme-studio">মিম স্টুডিও</a>
+          <a href="/privacy">প্রাইভেসি পলিসি</a>
+          <a href="/terms">শর্তাবলি</a>
+          <a href="/dmca">কপিরাইট / DMCA</a>
+          <a href="/data-deletion">ডেটা ডিলিশন</a>
+          <a href="/settings">সেটিংস</a>
+        </div>
+      </div>
+    </footer>
 
     <nav class="mobile-bottom-nav" aria-label="মোবাইল নেভিগেশন">
       <a
