@@ -1,0 +1,20 @@
+---
+import BaseLayout from '@/layouts/BaseLayout.astro';
+import { BRAND } from '@config/brand';
+import { AnalyticsView } from '@features/analytics/AnalyticsView';
+---
+
+<BaseLayout
+  title={`দুর্বলতা অ্যানালিটিক্স ও প্রস্তুতি রিপোর্ট — ${BRAND.nameBn}`}
+  description="অধ্যায়ভিত্তিক সঠিকতা, ভুল ব্যাংক ও স্মার্ট নেক্সট-বেস্ট-অ্যাকশন রিপোর্ট কার্ড।"
+  canonicalPath="/analytics"
+  noindex={true}
+>
+  <nav class="breadcrumb-nav" aria-label="ব্রেডক্রাম্ব">
+    <a href="/">হোম</a>
+    <span aria-hidden="true">/</span>
+    <span>অ্যানালিটিক্স</span>
+  </nav>
+
+  <AnalyticsView client:load />
+</BaseLayout>
