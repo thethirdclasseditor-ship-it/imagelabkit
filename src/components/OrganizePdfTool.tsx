@@ -17,7 +17,7 @@ import {
   ArrowUpDown,
 } from 'lucide-react';
 import { formatFileSize } from '../engine/imageEngine';
-import { validatePdfFileSync } from '../engine/pdfEngine';
+import { getPdfJs, validatePdfFileSync } from '../engine/pdfEngine';
 
 interface OrganizedPage {
   id: string;
@@ -39,15 +39,6 @@ function triggerDownload(blob: Blob, fileName: string) {
   a.click();
   document.body.removeChild(a);
   setTimeout(() => URL.revokeObjectURL(url), 1500);
-}
-
-async function loadPdfJs() {
-  const pdfjs = await import('pdfjs-dist');
-  pdfjs.GlobalWorkerOptions.workerSrc = new URL(
-    'pdfjs-dist/build/pdf.worker.min.mjs',
-    import.meta.url
-  ).toString();
-  return pdfjs;
 }
 
 /** Renders watermark text (supports English, বাংলা & Unicode cleanly) to a single reusable transparent PNG */
@@ -148,7 +139,7 @@ export default function OrganizePdfTool() {
 
     try {
       const bytes = await file.arrayBuffer();
-      const pdfjs = await loadPdfJs();
+      const pdfjs = await getPdfJs();
       const doc = await pdfjs.getDocument({ data: new Uint8Array(bytes.slice(0)) }).promise;
 
       if (runIdRef.current !== runId) {
@@ -192,6 +183,7 @@ export default function OrganizePdfTool() {
             await page.render({ canvasContext: ctx, viewport: vp }).promise;
             thumbUrl = c.toDataURL('image/jpeg', 0.72);
           }
+          page.cleanup();
           c.width = 0;
           c.height = 0;
         }
@@ -211,7 +203,12 @@ export default function OrganizePdfTool() {
       await doc.destroy();
     } catch (err) {
       if (runIdRef.current === runId) {
-        setErrorMsg(err instanceof Error ? err.message : 'Could not load PDF file.');
+        const msg = err instanceof Error ? err.message.toLowerCase() : '';
+        if (msg.includes('password') || msg.includes('encrypt')) {
+          setErrorMsg('This PDF is password-protected. Unlock it first before organizing pages.');
+        } else {
+          setErrorMsg(err instanceof Error ? err.message : 'Could not load PDF file.');
+        }
       }
     } finally {
       if (runIdRef.current === runId) {
@@ -380,7 +377,7 @@ export default function OrganizePdfTool() {
       });
 
       const outBytes = await outDoc.save({ useObjectStreams: true });
-      const blob = new Blob([outBytes], { type: 'application/pdf' });
+      const blob = new Blob([outBytes.slice().buffer], { type: 'application/pdf' });
       const baseName = pdfFile.name.replace(/\.pdf$/i, '');
       const suffix = watermarkOn ? 'watermarked' : 'organized';
       triggerDownload(blob, `${baseName}_${suffix}.pdf`);
@@ -405,6 +402,8 @@ export default function OrganizePdfTool() {
     setStatusMsg(null);
     setErrorMsg(null);
   };
+
+  const hasSkippedPreviews = pages.some((p) => !p.thumbUrl);
 
   return (
     <div className="space-y-4 animate-fade-up">
@@ -615,6 +614,14 @@ export default function OrganizePdfTool() {
                 </div>
               )}
 
+              {!isLoading && hasSkippedPreviews && (
+                <div className="mb-4 rounded-2xl border border-blue-200/80 dark:border-blue-900/50 bg-blue-50/70 dark:bg-blue-950/30 px-4 py-2.5 text-xs text-blue-800 dark:text-blue-200 flex items-center justify-between gap-2">
+                  <span>
+                    Thumbnails are rendered for the first {MAX_PREVIEW_PAGES} pages for fast browser performance. All {pages.length} pages remain fully active for reordering, rotating, deleting, watermarking, and saving.
+                  </span>
+                </div>
+              )}
+
               <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-3.5 max-h-[540px] overflow-y-auto pr-1">
                 {pages.map((pg, idx) => (
                   <div
@@ -630,9 +637,17 @@ export default function OrganizePdfTool() {
                           className="max-w-full max-h-full object-contain rounded shadow-xs transition-transform duration-200"
                         />
                       ) : (
-                        <span className="text-xs font-bold text-zinc-400">
-                          Page #{pg.origIndex + 1}
-                        </span>
+                        <div className="flex flex-col items-center justify-center text-center px-2.5 gap-1.5">
+                          <span className="px-2 py-0.5 rounded-md bg-emerald-500/12 text-emerald-700 dark:text-emerald-400 text-[10px] font-bold uppercase tracking-wide">
+                            Ready
+                          </span>
+                          <span className="text-xs font-bold text-zinc-700 dark:text-zinc-200 tabular-nums">
+                            Page #{pg.origIndex + 1}
+                          </span>
+                          <span className="text-[10px] leading-snug text-zinc-400">
+                            Preview skipped for speed
+                          </span>
+                        </div>
                       )}
 
                       {watermarkOn && wmText.trim() && (
