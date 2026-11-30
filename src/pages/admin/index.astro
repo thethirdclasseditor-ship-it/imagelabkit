@@ -1,0 +1,20 @@
+---
+import BaseLayout from '@/layouts/BaseLayout.astro';
+import { BRAND } from '@config/brand';
+import { AdminStudioView } from '@features/admin/AdminStudioView';
+---
+
+<BaseLayout
+  title={`RBAC অ্যাডমিন স্টুডিও — ${BRAND.nameBn}`}
+  description="অনুমোদিত অ্যাডমিন ও কন্টেন্ট এডিটরদের জন্য সুরক্ষিত স্টুডিও।"
+  canonicalPath="/admin"
+  noindex={true}
+>
+  <nav class="breadcrumb-nav" aria-label="ব্রেডক্রাম্ব">
+    <a href="/">হোম</a>
+    <span aria-hidden="true">/</span>
+    <span>অ্যাডমিন স্টুডিও</span>
+  </nav>
+
+  <AdminStudioView client:load />
+</BaseLayout>
