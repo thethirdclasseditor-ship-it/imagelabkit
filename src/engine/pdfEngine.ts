@@ -48,13 +48,225 @@ function ensurePromiseWithResolvers() {
   }
 }
 
-async function getPdfJs() {
+export async function getPdfJs() {
   ensurePromiseWithResolvers();
   const pdfjs = await import('pdfjs-dist');
   if (pdfjs.GlobalWorkerOptions.workerSrc !== pdfWorkerUrl) {
     pdfjs.GlobalWorkerOptions.workerSrc = pdfWorkerUrl;
   }
   return pdfjs;
+}
+
+function extractTextFromDocxXml(xmlText: string): string {
+  const parser = new DOMParser();
+  const doc = parser.parseFromString(xmlText, 'application/xml');
+  if (doc.querySelector('parsererror')) {
+    throw new Error('Could not parse Word document XML.');
+  }
+
+  const lines: string[] = [];
+  const paragraphs = Array.from(doc.getElementsByTagName('*')).filter(
+    (el) => el.localName === 'p'
+  );
+
+  const walkNode = (node: Node, buf: string[]) => {
+    if (node.nodeType === Node.ELEMENT_NODE) {
+      const el = node as Element;
+      const name = el.localName;
+      if (name === 't' || name === 'delText') {
+        if (name === 't' && el.textContent) buf.push(el.textContent);
+        return;
+      }
+      if (name === 'tab') {
+        buf.push('\t');
+        return;
+      }
+      if (name === 'br' || name === 'cr') {
+        buf.push('\n');
+        return;
+      }
+      if (name === 'instrText' || name === 'fldData') {
+        return;
+      }
+      for (const child of Array.from(el.childNodes)) {
+        walkNode(child, buf);
+      }
+    }
+  };
+
+  for (const p of paragraphs) {
+    const buf: string[] = [];
+    walkNode(p, buf);
+    lines.push(buf.join(''));
+  }
+
+  return lines.join('\n').replace(/\n{3,}/g, '\n\n').trim();
+}
+
+function extractTextFromOdtXml(xmlText: string): string {
+  const parser = new DOMParser();
+  const doc = parser.parseFromString(xmlText, 'application/xml');
+  if (doc.querySelector('parsererror')) {
+    throw new Error('Could not parse OpenDocument XML.');
+  }
+
+  const blocks = Array.from(doc.getElementsByTagName('*')).filter(
+    (el) => el.localName === 'p' || el.localName === 'h'
+  );
+  const lines = blocks.map((el) => (el.textContent ?? '').trimEnd());
+  return lines.join('\n').replace(/\n{3,}/g, '\n\n').trim();
+}
+
+/**
+ * Safely extracts readable text from .txt, .md, code files, Word (.docx),
+ * OpenDocument (.odt), and digital .pdf files locally in the browser.
+ * Blocks raw binary files cleanly instead of dumping garbled bytes.
+ */
+export async function extractDocumentText(file: File): Promise<string> {
+  if (file.size === 0) return '';
+
+  const lowerName = file.name.toLowerCase();
+  const headBytes = new Uint8Array(await file.slice(0, 4096).arrayBuffer());
+
+  const isZipSig =
+    headBytes.length >= 4 &&
+    headBytes[0] === 0x50 &&
+    headBytes[1] === 0x4b &&
+    (headBytes[2] === 0x03 || headBytes[2] === 0x05 || headBytes[2] === 0x07);
+
+  const isOle2Sig =
+    headBytes.length >= 4 &&
+    headBytes[0] === 0xd0 &&
+    headBytes[1] === 0xcf &&
+    headBytes[2] === 0x11 &&
+    headBytes[3] === 0xe0;
+
+  const headAscii = new TextDecoder('ascii').decode(headBytes.slice(0, 1024));
+  const isPdf = headAscii.includes('%PDF-') || lowerName.endsWith('.pdf') || file.type === 'application/pdf';
+
+  // 1. PDF document (local CSP-safe PDF.js worker)
+  if (isPdf) {
+    const pdfjs = await getPdfJs();
+    const bytes = new Uint8Array(await file.arrayBuffer());
+    let pdfDoc: Awaited<ReturnType<typeof pdfjs.getDocument>['promise']>;
+    try {
+      pdfDoc = await pdfjs.getDocument({ data: bytes }).promise;
+    } catch (err) {
+      const msg = err instanceof Error ? err.message.toLowerCase() : '';
+      if (msg.includes('password') || msg.includes('encrypt')) {
+        throw new Error(`"${file.name}" is password-protected. Unlock it first.`);
+      }
+      throw new Error(`Could not read PDF "${file.name}".`);
+    }
+
+    try {
+      const pageTexts: string[] = [];
+      for (let i = 1; i <= pdfDoc.numPages; i++) {
+        const page = await pdfDoc.getPage(i);
+        const content = await page.getTextContent();
+        let line = '';
+        let lastY: number | null = null;
+        const lines: string[] = [];
+
+        for (const raw of content.items as unknown[]) {
+          if (!raw || typeof raw !== 'object' || !('str' in raw)) continue;
+          const item = raw as { str?: string; hasEOL?: boolean; transform?: number[] };
+          const str = item.str ?? '';
+          const y = Array.isArray(item.transform) ? item.transform[5] : lastY;
+          if (lastY !== null && y !== null && Math.abs(y - lastY) > 5) {
+            lines.push(line.trimEnd());
+            line = '';
+          }
+          if (str) {
+            if (line && !line.endsWith(' ') && !str.startsWith(' ')) line += ' ';
+            line += str;
+          }
+          if (item.hasEOL) {
+            lines.push(line.trimEnd());
+            line = '';
+          }
+          if (y !== null) lastY = y;
+        }
+        if (line.trim()) lines.push(line.trimEnd());
+        const joined = lines.join('\n').trim();
+        if (joined) pageTexts.push(joined);
+        page.cleanup();
+      }
+
+      const full = pageTexts.join('\n\n').trim();
+      if (!full) {
+        throw new Error(
+          `"${file.name}" looks like a scanned PDF with no selectable text. Use Image to Text (OCR) instead.`
+        );
+      }
+      return full;
+    } finally {
+      await pdfDoc.destroy();
+    }
+  }
+
+  // 2. Legacy binary .doc (OLE2)
+  if (isOle2Sig || lowerName.endsWith('.doc')) {
+    throw new Error(
+      `"${file.name}" is a legacy binary .doc file. Please save it as .docx or .txt first.`
+    );
+  }
+
+  // 3. Modern Word (.docx) or OpenDocument (.odt)
+  if (isZipSig || lowerName.endsWith('.docx') || lowerName.endsWith('.odt')) {
+    const { default: JSZip } = await import('jszip');
+    let zip: InstanceType<typeof JSZip>;
+    try {
+      zip = await JSZip.loadAsync(await file.arrayBuffer());
+    } catch {
+      throw new Error(`Could not open "${file.name}". The file may be corrupted.`);
+    }
+
+    const docxXml = zip.file('word/document.xml');
+    if (docxXml) {
+      const xmlText = await docxXml.async('text');
+      const extracted = extractTextFromDocxXml(xmlText);
+      if (!extracted) {
+        throw new Error(`No readable text found inside "${file.name}".`);
+      }
+      return extracted;
+    }
+
+    const odtXml = zip.file('content.xml');
+    if (odtXml) {
+      const xmlText = await odtXml.async('text');
+      const extracted = extractTextFromOdtXml(xmlText);
+      if (!extracted) {
+        throw new Error(`No readable text found inside "${file.name}".`);
+      }
+      return extracted;
+    }
+
+    throw new Error(
+      `"${file.name}" is a compressed archive (e.g. .zip, .xlsx, .pptx) and cannot be opened as plain text.`
+    );
+  }
+
+  // 4. UTF-16 BOM check (Windows Notepad Unicode files)
+  if (headBytes.length >= 2) {
+    if (headBytes[0] === 0xff && headBytes[1] === 0xfe) {
+      return new TextDecoder('utf-16le').decode(await file.arrayBuffer()).replace(/^\uFEFF/, '');
+    }
+    if (headBytes[0] === 0xfe && headBytes[1] === 0xff) {
+      return new TextDecoder('utf-16be').decode(await file.arrayBuffer()).replace(/^\uFEFF/, '');
+    }
+  }
+
+  // 5. Reject unknown binary files (contains NUL bytes in header)
+  for (let i = 0; i < headBytes.length; i++) {
+    if (headBytes[i] === 0x00) {
+      throw new Error(
+        `"${file.name}" appears to be a binary file. Please upload a .txt, .md, .docx, .pdf, .csv, or code file.`
+      );
+    }
+  }
+
+  return (await file.text()).replace(/^\uFEFF/, '');
 }
 
 export function validatePdfFileSync(file: File): string | null {
