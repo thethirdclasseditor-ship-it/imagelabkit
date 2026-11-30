@@ -5,6 +5,7 @@ import {
   RefreshCw, Lock, AlertCircle, Eye, EyeOff, ShieldCheck,
   Download, SwitchCamera, X,
 } from 'lucide-react';
+import { normalizeImageBlob } from '../engine/imageEngine';
 
 type ReaderTab = 'upload' | 'camera';
 
@@ -380,17 +381,8 @@ export default function QrReaderTool() {
       setSourceName(file.name || 'Pasted Image');
 
       try {
-        let decodeBlob: Blob = file;
-        const lower = (file.name || '').toLowerCase();
-        if (
-          lower.endsWith('.heic') ||
-          lower.endsWith('.heif') ||
-          file.type === 'image/heic' ||
-          file.type === 'image/heif'
-        ) {
-          const { heicTo } = await import('heic-to');
-          decodeBlob = await heicTo({ blob: file, type: 'image/jpeg', quality: 0.92 });
-        }
+        // Uses Safari native fast-path or CSP-safe heic-to/csp for HEIC/HEIF photos
+        const decodeBlob = await normalizeImageBlob(file);
 
         const img = await loadImageFromBlob(decodeBlob);
         const decoded = await decodeImageElement(img);
@@ -417,7 +409,7 @@ export default function QrReaderTool() {
       } catch {
         setResult(null);
         setPreviewDataUrl(null);
-        setErrorMsg('Could not read that image file. Try a PNG, JPG, WEBP, SVG, or HEIC photo.');
+        setErrorMsg('Could not read that image file. Try a PNG, JPG, WEBP, AVIF, SVG, or HEIC photo.');
       } finally {
         setIsDecoding(false);
       }
@@ -640,7 +632,7 @@ export default function QrReaderTool() {
       <input
         ref={fileInputRef}
         type="file"
-        accept="image/*,.heic,.heif,.svg"
+        accept="image/*,.heic,.heif,.avif,.jfif,.svg"
         className="hidden"
         onChange={(e) => {
           const f = e.target.files?.[0];
@@ -742,7 +734,7 @@ export default function QrReaderTool() {
                     {isDecoding ? 'Scanning QR code...' : 'Select QR Image or Drop Anywhere'}
                   </p>
                   <p className="text-xs text-zinc-500 mt-1.5">
-                    Press <kbd className="px-1.5 py-0.5 rounded bg-zinc-200/80 dark:bg-zinc-800 text-[10px] font-bold">Ctrl+V</kbd> to paste a screenshot · PNG, JPG, WEBP, SVG, HEIC
+                    Press <kbd className="px-1.5 py-0.5 rounded bg-zinc-200/80 dark:bg-zinc-800 text-[10px] font-bold">Ctrl+V</kbd> to paste a screenshot · PNG, JPG, WEBP, AVIF, SVG, HEIC
                   </p>
                   <span className="btn-studio-accent inline-flex items-center gap-1.5 mt-4 px-5 py-2 rounded-xl text-xs font-semibold">
                     <ScanLine className="w-3.5 h-3.5" aria-hidden="true" />
