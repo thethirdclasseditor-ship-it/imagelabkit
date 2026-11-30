@@ -19,8 +19,8 @@ import {
   Move,
   Sparkles,
 } from 'lucide-react';
-import { formatFileSize } from '../engine/imageEngine';
-import { validatePdfFileSync } from '../engine/pdfEngine';
+import { formatFileSize, normalizeImageBlob } from '../engine/imageEngine';
+import { getPdfJs, validatePdfFileSync } from '../engine/pdfEngine';
 
 type SigCreatorTab = 'draw' | 'type' | 'upload';
 
@@ -56,15 +56,6 @@ function triggerDownload(blob: Blob, fileName: string) {
   a.click();
   document.body.removeChild(a);
   setTimeout(() => URL.revokeObjectURL(url), 1500);
-}
-
-async function loadPdfJs() {
-  const pdfjs = await import('pdfjs-dist');
-  pdfjs.GlobalWorkerOptions.workerSrc = new URL(
-    'pdfjs-dist/build/pdf.worker.min.mjs',
-    import.meta.url
-  ).toString();
-  return pdfjs;
 }
 
 /** Auto-trims empty transparent padding around a drawn signature canvas */
@@ -148,12 +139,13 @@ function renderTextToPng(
   return trimmed;
 }
 
-/** Converts an uploaded signature photo into a clean PNG, optionally removing white paper background */
+/** Converts an uploaded signature photo (including HEIC/HEIF) into a clean PNG, optionally removing white paper background */
 async function processUploadedSignature(
   file: File,
   stripWhiteBg: boolean
 ): Promise<{ dataUrl: string; aspect: number }> {
-  const url = URL.createObjectURL(file);
+  const normalized = await normalizeImageBlob(file);
+  const url = URL.createObjectURL(normalized);
   const img = await new Promise<HTMLImageElement>((resolve, reject) => {
     const el = new Image();
     el.onload = () => {
@@ -246,6 +238,7 @@ export default function SignPdfTool() {
     getPage: (n: number) => Promise<{
       getViewport: (opts: { scale: number }) => { width: number; height: number };
       render: (opts: { canvasContext: CanvasRenderingContext2D; viewport: { width: number; height: number } }) => { promise: Promise<void> };
+      cleanup?: () => void;
     }>;
     destroy: () => Promise<void>;
   } | null>(null);
@@ -294,6 +287,7 @@ export default function SignPdfTool() {
       ctx.fillRect(0, 0, canvas.width, canvas.height);
 
       await page.render({ canvasContext: ctx, viewport: vp }).promise;
+      page.cleanup?.();
     } catch {
       setErrorMsg('Failed to render PDF page preview.');
     } finally {
@@ -326,7 +320,7 @@ export default function SignPdfTool() {
 
     try {
       const bytes = await file.arrayBuffer();
-      const pdfjs = await loadPdfJs();
+      const pdfjs = await getPdfJs();
 
       if (pdfDocProxyRef.current) {
         await pdfDocProxyRef.current.destroy();
@@ -345,11 +339,16 @@ export default function SignPdfTool() {
       setPageCount(proxy.numPages);
       setCurrentPage(1);
     } catch (err) {
-      setErrorMsg(
-        err instanceof Error
-          ? err.message
-          : 'Could not open this PDF. Encrypted or damaged PDFs may not be supported.'
-      );
+      const msg = err instanceof Error ? err.message.toLowerCase() : '';
+      if (msg.includes('password') || msg.includes('encrypt')) {
+        setErrorMsg('This PDF is password-protected. Unlock it first before signing.');
+      } else {
+        setErrorMsg(
+          err instanceof Error
+            ? err.message
+            : 'Could not open this PDF. Encrypted or damaged PDFs may not be supported.'
+        );
+      }
     } finally {
       setIsLoadingPdf(false);
     }
@@ -670,7 +669,7 @@ export default function SignPdfTool() {
       }
 
       const outBytes = await pdfDoc.save({ useObjectStreams: true });
-      const blob = new Blob([outBytes], { type: 'application/pdf' });
+      const blob = new Blob([outBytes.slice().buffer], { type: 'application/pdf' });
       const baseName = pdfFile.name.replace(/\.pdf$/i, '');
       triggerDownload(blob, `${baseName}_signed.pdf`);
       setStatusMsg(
@@ -712,7 +711,7 @@ export default function SignPdfTool() {
       <input
         ref={sigUploadInputRef}
         type="file"
-        accept="image/*"
+        accept="image/*,.heic,.heif,.avif,.jfif"
         className="hidden"
         onChange={(e) => {
           const picked = e.target.files?.[0] ?? null;
@@ -1045,7 +1044,7 @@ export default function SignPdfTool() {
                       <span>
                         {uploadedSigFile
                           ? `Loaded: ${uploadedSigFile.name} (Change)`
-                          : 'Upload Signature Photo (PNG / JPG)'}
+                          : 'Upload Signature Photo (PNG / JPG / HEIC)'}
                       </span>
                     </button>
 
