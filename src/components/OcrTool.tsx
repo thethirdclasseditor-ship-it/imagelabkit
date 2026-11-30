@@ -1,7 +1,6 @@
 import React, { useState, useRef, useEffect, useCallback } from 'react';
 import {
   Upload,
-  ScanText,
   Copy,
   Check,
   Download,
@@ -11,6 +10,8 @@ import {
   Sparkles,
   FileText,
 } from 'lucide-react';
+import { consumeHandoffFile } from '../engine/handoff';
+import { normalizeImageBlob } from '../engine/imageEngine';
 
 type LangMode = 'auto' | 'ben' | 'eng' | 'handwriting';
 
@@ -21,10 +22,17 @@ const LANG_OPTIONS: { id: LangMode; label: string }[] = [
   { id: 'handwriting', label: 'Handwriting' },
 ];
 
+const SUPPORTED_IMAGE_EXT = /\.(jpe?g|jfif|png|webp|avif|gif|bmp|heic|heif)$/i;
+
+function isSupportedImageFile(file: File): boolean {
+  return file.type.startsWith('image/') || SUPPORTED_IMAGE_EXT.test(file.name);
+}
+
 async function prepareFastOcrPayload(
   file: File
 ): Promise<{ base64: string; mimeType: string; previewUrl: string }> {
-  const previewUrl = URL.createObjectURL(file);
+  const normalized = await normalizeImageBlob(file);
+  const previewUrl = URL.createObjectURL(normalized);
 
   return new Promise((resolve, reject) => {
     const img = new Image();
@@ -47,6 +55,7 @@ async function prepareFastOcrPayload(
         canvas.height = height;
         const ctx = canvas.getContext('2d');
         if (!ctx) {
+          URL.revokeObjectURL(previewUrl);
           reject(new Error('Canvas context unavailable'));
           return;
         }
@@ -56,16 +65,23 @@ async function prepareFastOcrPayload(
         ctx.drawImage(img, 0, 0, width, height);
 
         const dataUrl = canvas.toDataURL('image/jpeg', 0.85);
+        canvas.width = 0;
+        canvas.height = 0;
+
         resolve({
           base64: dataUrl,
           mimeType: 'image/jpeg',
           previewUrl,
         });
       } catch (err) {
+        URL.revokeObjectURL(previewUrl);
         reject(err);
       }
     };
-    img.onerror = () => reject(new Error('Could not read image file.'));
+    img.onerror = () => {
+      URL.revokeObjectURL(previewUrl);
+      reject(new Error('Could not read image file.'));
+    };
     img.src = previewUrl;
   });
 }
@@ -87,6 +103,8 @@ export default function OcrTool() {
 
   const fileInputRef = useRef<HTMLInputElement>(null);
   const abortRef = useRef<AbortController | null>(null);
+  const previewUrlRef = useRef<string>('');
+  const handleFileRef = useRef<(file: File | undefined | null) => Promise<void>>(async () => {});
 
   const runOcrRequest = useCallback(
     async (payload: { base64: string; mimeType: string }, lang: LangMode) => {
@@ -150,13 +168,9 @@ export default function OcrTool() {
   const handleFile = useCallback(
     async (file: File | undefined | null) => {
       if (!file) return;
-      if (!file.type.startsWith('image/')) {
-        setErrorMsg('Please select a valid image file (JPG, PNG, WEBP).');
+      if (!isSupportedImageFile(file)) {
+        setErrorMsg('Please select a valid image file (JPG, PNG, WEBP, HEIC, AVIF).');
         return;
-      }
-
-      if (previewUrl) {
-        URL.revokeObjectURL(previewUrl);
       }
 
       setFileName(file.name);
@@ -166,7 +180,12 @@ export default function OcrTool() {
 
       try {
         const prepared = await prepareFastOcrPayload(file);
+        if (previewUrlRef.current) {
+          URL.revokeObjectURL(previewUrlRef.current);
+        }
+        previewUrlRef.current = prepared.previewUrl;
         setPreviewUrl(prepared.previewUrl);
+
         const payload = { base64: prepared.base64, mimeType: prepared.mimeType };
         setCachedPayload(payload);
         await runOcrRequest(payload, language);
@@ -174,8 +193,32 @@ export default function OcrTool() {
         setErrorMsg(err instanceof Error ? err.message : 'Failed to process image.');
       }
     },
-    [language, previewUrl, runOcrRequest]
+    [language, runOcrRequest]
   );
+
+  handleFileRef.current = handleFile;
+
+  // Accept files handed off via ContinueToMenu ("Send to -> Image to Text (OCR)")
+  useEffect(() => {
+    void consumeHandoffFile().then((handoffFile) => {
+      if (handoffFile) {
+        void handleFileRef.current(handoffFile);
+      }
+    });
+  }, []);
+
+  // Revoke preview URL and abort in-flight request on unmount
+  useEffect(() => {
+    return () => {
+      if (abortRef.current) {
+        abortRef.current.abort();
+      }
+      if (previewUrlRef.current) {
+        URL.revokeObjectURL(previewUrlRef.current);
+        previewUrlRef.current = '';
+      }
+    };
+  }, []);
 
   // Support Ctrl+V image paste anywhere on page
   useEffect(() => {
@@ -187,7 +230,7 @@ export default function OcrTool() {
           const blob = item.getAsFile();
           if (blob) {
             e.preventDefault();
-            void handleFile(blob);
+            void handleFileRef.current(blob);
             break;
           }
         }
@@ -195,7 +238,7 @@ export default function OcrTool() {
     };
     window.addEventListener('paste', onPaste);
     return () => window.removeEventListener('paste', onPaste);
-  }, [handleFile]);
+  }, []);
 
   const handleLanguageSwitch = (nextLang: LangMode) => {
     setLanguage(nextLang);
@@ -234,7 +277,7 @@ export default function OcrTool() {
       <input
         ref={fileInputRef}
         type="file"
-        accept="image/*"
+        accept="image/*,.heic,.heif,.avif,.jfif"
         className="hidden"
         onChange={(e) => {
           void handleFile(e.target.files?.[0]);
@@ -301,7 +344,7 @@ export default function OcrTool() {
                 <p className="text-xs text-zinc-500 mt-3">
                   Or press <kbd className="px-1.5 py-0.5 rounded bg-zinc-200/70 text-[11px]">Ctrl+V</kbd> to paste screenshot
                 </p>
-                <p className="text-[11px] text-zinc-400 mt-1">JPG · PNG · WEBP</p>
+                <p className="text-[11px] text-zinc-400 mt-1">JPG · PNG · WEBP · HEIC · AVIF</p>
               </div>
             ) : (
               <>
