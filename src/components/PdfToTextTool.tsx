@@ -1,4 +1,5 @@
 import React, { useState, useRef, useEffect, useCallback, useMemo } from 'react';
+import { getPdfJs } from '../engine/pdfEngine';
 
 interface ExtractedPage {
   pageNumber: number;
@@ -164,14 +165,7 @@ export default function PdfToTextTool() {
     setProgress({ current: 0, total: 0 });
 
     try {
-      const pdfjsLib = await import('pdfjs-dist');
-      if (!pdfjsLib.GlobalWorkerOptions.workerSrc) {
-        const ver = pdfjsLib.version || '4.4.168';
-        const major = parseInt(ver.split('.')[0], 10) || 4;
-        const ext = major >= 4 ? 'mjs' : 'js';
-        pdfjsLib.GlobalWorkerOptions.workerSrc = `https://cdn.jsdelivr.net/npm/pdfjs-dist@${ver}/build/pdf.worker.min.${ext}`;
-      }
-
+      const pdfjsLib = await getPdfJs();
       const data = new Uint8Array(await file.arrayBuffer());
       const loadingTask = pdfjsLib.getDocument({ data });
       const pdf = await loadingTask.promise;
@@ -194,6 +188,7 @@ export default function PdfToTextTool() {
         const page = await pdf.getPage(i);
         const content = await page.getTextContent();
         const text = reconstructPageText(content.items as unknown[]);
+        page.cleanup();
         extracted.push({
           pageNumber: i,
           text,
@@ -341,7 +336,7 @@ export default function PdfToTextTool() {
           e.preventDefault();
           setIsDragging(false);
           const file = e.dataTransfer.files?.[0];
-          if (file) extractPdf(file);
+          if (file) void extractPdf(file);
         }}
         onClick={() => fileInputRef.current?.click()}
         className={`studio-card rounded-3xl border-2 border-dashed transition-all cursor-pointer text-center ${
@@ -360,7 +355,7 @@ export default function PdfToTextTool() {
           onChange={(e) => {
             const file = e.target.files?.[0];
             if (file) {
-              extractPdf(file);
+              void extractPdf(file);
               e.target.value = '';
             }
           }}
@@ -478,7 +473,7 @@ export default function PdfToTextTool() {
               <div className="flex flex-wrap items-center gap-2">
                 <button
                   type="button"
-                  onClick={() => copyText(combinedText, 'all')}
+                  onClick={() => void copyText(combinedText, 'all')}
                   disabled={!combinedText}
                   className="btn-studio-primary inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-bold disabled:opacity-50 cursor-pointer"
                 >
@@ -627,7 +622,7 @@ export default function PdfToTextTool() {
                     </div>
                     <button
                       type="button"
-                      onClick={() => copyText(p.text, `page-${p.pageNumber}`)}
+                      onClick={() => void copyText(p.text, `page-${p.pageNumber}`)}
                       disabled={!p.text}
                       className="px-2.5 py-1 rounded-lg border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-900 hover:border-blue-500 text-[11px] font-semibold text-zinc-700 dark:text-zinc-200 disabled:opacity-40 cursor-pointer"
                     >
