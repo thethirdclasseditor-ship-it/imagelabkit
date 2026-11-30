@@ -1,0 +1,25 @@
+---
+import BaseLayout from '@/layouts/BaseLayout.astro';
+import { BRAND } from '@config/brand';
+---
+
+<BaseLayout
+  title={`অফলাইন মোড — ${BRAND.nameBn}`}
+  description="ইন্টারনেট সংযোগ বিচ্ছিন্ন থাকলেও তোমার সেভ করা অধ্যায় ও FSRS রিভিশন চালু থাকবে।"
+  canonicalPath="/offline"
+  noindex={true}
+>
+  <section class="ev-card not-found-wrap">
+    <p style="margin: 0 0 6px; font-size: 2rem; font-weight: 700; color: var(--accent-primary);">
+      অফলাইন
+    </p>
+    <h1 style="margin: 0 0 10px; font-size: 1.2rem;">ইন্টারনেট সংযোগ নেই</h1>
+    <p style="margin: 0 0 20px; color: var(--text-secondary); font-size: 0.92rem;">
+      চিন্তার কিছু নেই! আগে সেভ করা অধ্যায়, ভুল ব্যাংক এবং FSRS রিভিশন কার্ড তুমি এখনো অফলাইনে পড়তে পারবে।
+    </p>
+    <div class="hub-actions-row" style="justify-content: center;">
+      <a href="/review" class="primary-btn">অফলাইন রিভিশন খোলো</a>
+      <a href="/" class="secondary-btn">হোমপেজ</a>
+    </div>
+  </section>
+</BaseLayout>
