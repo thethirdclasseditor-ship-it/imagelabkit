@@ -1,8 +1,9 @@
 import React, { useState, useMemo, useRef } from 'react';
 import {
   Copy, Check, Download, Trash2, Undo2, Clock, Mic, Type,
-  AlignLeft, Hash, FileText, Lock, Upload, Wand2, BarChart3,
+  AlignLeft, Hash, FileText, Lock, Upload, Wand2, BarChart3, Loader2,
 } from 'lucide-react';
+import { extractDocumentText } from '../engine/pdfEngine';
 
 interface TextStats {
   words: number;
@@ -124,6 +125,7 @@ export default function WordCounterTool() {
   const [ignoreStopWords, setIgnoreStopWords] = useState<boolean>(true);
   const [copied, setCopied] = useState<boolean>(false);
   const [isDraggingFile, setIsDraggingFile] = useState<boolean>(false);
+  const [isReadingFile, setIsReadingFile] = useState<boolean>(false);
   const [dropError, setDropError] = useState<string>('');
 
   const fileInputRef = useRef<HTMLInputElement>(null);
@@ -173,12 +175,19 @@ export default function WordCounterTool() {
     setDropError('');
     const f = files[0];
     if (fileInputRef.current) fileInputRef.current.value = '';
+    setIsReadingFile(true);
     try {
-      const content = await f.text();
+      const content = await extractDocumentText(f);
       if (text) setHistory((prev) => [...prev.slice(-14), text]);
       setText(content);
-    } catch {
-      setDropError('Could not read file. Drop a plain text (.txt, .md, .csv, .json, .log) file.');
+    } catch (err) {
+      setDropError(
+        err instanceof Error
+          ? err.message
+          : 'Could not read file. Upload a .docx, .pdf, .txt, .md, .csv, or code file.'
+      );
+    } finally {
+      setIsReadingFile(false);
     }
   };
 
@@ -187,7 +196,7 @@ export default function WordCounterTool() {
       <input
         ref={fileInputRef}
         type="file"
-        accept=".txt,.md,.csv,.json,.log,text/plain"
+        accept=".txt,.md,.csv,.json,.log,.docx,.odt,.pdf,text/plain,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document"
         className="hidden"
         onChange={(e) => void handleLoadTextFile(e.target.files)}
       />
@@ -303,9 +312,19 @@ export default function WordCounterTool() {
                 <span>Undo</span>
               </button>
             )}
-            <button type="button" onClick={() => fileInputRef.current?.click()} className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl border border-zinc-200 bg-white hover:bg-zinc-100 text-xs font-semibold text-zinc-700 cursor-pointer">
-              <Upload className="w-3.5 h-3.5 text-blue-600" aria-hidden="true" />
-              <span>Open .TXT</span>
+            <button
+              type="button"
+              disabled={isReadingFile}
+              title="Open .DOCX, .PDF, .TXT, .MD, .CSV, or .ODT file"
+              onClick={() => fileInputRef.current?.click()}
+              className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl border border-zinc-200 bg-white hover:bg-zinc-100 disabled:opacity-50 text-xs font-semibold text-zinc-700 cursor-pointer"
+            >
+              {isReadingFile ? (
+                <Loader2 className="w-3.5 h-3.5 text-blue-600 animate-spin" aria-hidden="true" />
+              ) : (
+                <Upload className="w-3.5 h-3.5 text-blue-600" aria-hidden="true" />
+              )}
+              <span>{isReadingFile ? 'Reading...' : 'Open File'}</span>
             </button>
           </div>
         </div>
@@ -335,7 +354,7 @@ export default function WordCounterTool() {
             value={text}
             onChange={(e) => setText(e.target.value)}
             rows={11}
-            placeholder="Type, paste, or drag & drop a .TXT / .MD / .CSV file here to count English or বাংলা words, characters, sentences, reading time, and top keywords..."
+            placeholder="Type, paste, or drag & drop a .DOCX, .PDF, .TXT, .MD, or .CSV file here to count English or বাংলা words, characters, sentences, reading time, and top keywords..."
             className={`w-full bg-zinc-50/70 dark:bg-zinc-950/60 border rounded-2xl p-4 sm:p-5 text-sm sm:text-[15px] leading-relaxed text-zinc-900 placeholder:text-zinc-400 focus:outline-none focus:ring-2 focus:ring-blue-500/30 resize-y transition ${
               isDraggingFile ? 'border-2 border-dashed border-blue-500 bg-blue-50/40 dark:bg-blue-950/20' : 'border-zinc-200/90'
             }`}
@@ -346,8 +365,8 @@ export default function WordCounterTool() {
               <div className="w-10 h-10 rounded-xl bg-blue-600/10 text-blue-600 flex items-center justify-center">
                 <Upload className="w-5 h-5" aria-hidden="true" />
               </div>
-              <p className="text-sm font-bold text-zinc-900 dark:text-zinc-100">Drop text file to load</p>
-              <p className="text-xs text-zinc-500">.TXT, .MD, .CSV, .JSON, or .LOG</p>
+              <p className="text-sm font-bold text-zinc-900 dark:text-zinc-100">Drop document to count words</p>
+              <p className="text-xs text-zinc-500">.DOCX, .PDF, .ODT, .TXT, .MD, .CSV, or .JSON</p>
             </div>
           )}
 
