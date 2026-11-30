@@ -1,0 +1,20 @@
+---
+import BaseLayout from '@/layouts/BaseLayout.astro';
+import { BRAND } from '@config/brand';
+import { SettingsAccountView } from '@features/settings/SettingsAccountView';
+---
+
+<BaseLayout
+  title={`সেটিংস, অ্যাকাউন্ট ও প্রাইভেসি কন্ট্রোল — ${BRAND.nameBn}`}
+  description="অ্যাকাউন্ট লগইন, ডার্ক মোড, সাউন্ড প্রিফারেন্স, ডেটা এক্সপোর্ট ও স্থায়ী ডেটা ডিলিশন।"
+  canonicalPath="/settings"
+  noindex={true}
+>
+  <nav class="breadcrumb-nav" aria-label="ব্রেডক্রাম্ব">
+    <a href="/">হোম</a>
+    <span aria-hidden="true">/</span>
+    <span>সেটিংস</span>
+  </nav>
+
+  <SettingsAccountView client:load />
+</BaseLayout>
