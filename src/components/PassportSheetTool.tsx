@@ -1,4 +1,5 @@
 import React, { useState, useRef, useEffect, useCallback, useMemo } from 'react';
+import { normalizeImageBlob } from '../engine/imageEngine';
 
 type PhotoPresetId = 'bd-passport' | 'intl-35x45' | 'us-2x2' | 'bd-stamp';
 type PaperPresetId = '4x6' | 'a4' | '5x7' | 'letter';
@@ -25,6 +26,11 @@ interface PaperPreset {
 
 const DPI = 300;
 const MM_PER_INCH = 25.4;
+const SUPPORTED_IMAGE_EXT = /\.(jpe?g|jfif|png|webp|avif|gif|bmp|heic|heif)$/i;
+
+function isSupportedImageFile(file: File): boolean {
+  return file.type.startsWith('image/') || SUPPORTED_IMAGE_EXT.test(file.name);
+}
 
 const PHOTO_PRESETS: PhotoPreset[] = [
   { id: 'bd-passport', label: 'BD Passport', sub: '40 × 50 mm', widthMm: 40, heightMm: 50 },
@@ -136,7 +142,8 @@ export default function PassportSheetTool() {
 
   const fileInputRef = useRef<HTMLInputElement>(null);
   const sourceUrlRef = useRef<string>('');
-  sourceUrlRef.current = sourceUrl;
+  const previewUrlRef = useRef<string>('');
+  const downloadUrlRef = useRef<string>('');
 
   const photoPreset = PHOTO_PRESETS.find((p) => p.id === photoPresetId) || PHOTO_PRESETS[0];
   const paperPreset = PAPER_PRESETS.find((p) => p.id === paperPresetId) || PAPER_PRESETS[0];
@@ -179,13 +186,15 @@ export default function PassportSheetTool() {
 
   const loadFile = useCallback(async (file: File) => {
     setError('');
-    if (!file.type.startsWith('image/')) {
-      setError('Please select a valid photo (JPG, PNG, WEBP, AVIF).');
+    if (!isSupportedImageFile(file)) {
+      setError('Please select a valid photo (JPG, PNG, WEBP, AVIF, HEIC).');
       return;
     }
 
+    let nextUrl = '';
     try {
-      const nextUrl = URL.createObjectURL(file);
+      const normalized = await normalizeImageBlob(file);
+      nextUrl = URL.createObjectURL(normalized);
       const img = await new Promise<HTMLImageElement>((resolve, reject) => {
         const el = new Image();
         el.onload = () => resolve(el);
@@ -194,6 +203,7 @@ export default function PassportSheetTool() {
       });
 
       if (sourceUrlRef.current) URL.revokeObjectURL(sourceUrlRef.current);
+      sourceUrlRef.current = nextUrl;
       setSourceUrl(nextUrl);
       setSourceImg(img);
       setFileName(file.name || 'photo.jpg');
@@ -202,6 +212,7 @@ export default function PassportSheetTool() {
       setOffsetY(0);
       setPhotoRotation(0);
     } catch {
+      if (nextUrl) URL.revokeObjectURL(nextUrl);
       setError('Could not read this image. Please try another photo.');
     }
   }, []);
@@ -209,15 +220,20 @@ export default function PassportSheetTool() {
   useEffect(() => {
     const onPaste = (e: ClipboardEvent) => {
       const file = e.clipboardData?.files?.[0];
-      if (file) loadFile(file);
+      if (file) void loadFile(file);
     };
     window.addEventListener('paste', onPaste);
     return () => window.removeEventListener('paste', onPaste);
   }, [loadFile]);
 
+  // Revoke all created object URLs on unmount
   useEffect(() => {
     return () => {
       if (sourceUrlRef.current) URL.revokeObjectURL(sourceUrlRef.current);
+      if (previewUrlRef.current) URL.revokeObjectURL(previewUrlRef.current);
+      if (downloadUrlRef.current && downloadUrlRef.current !== previewUrlRef.current) {
+        URL.revokeObjectURL(downloadUrlRef.current);
+      }
     };
   }, []);
 
@@ -241,14 +257,16 @@ export default function PassportSheetTool() {
   // Render 300 DPI Sheet Preview + Download Blob
   useEffect(() => {
     if (!sourceImg) {
-      setPreviewUrl((old) => {
-        if (old) URL.revokeObjectURL(old);
-        return '';
-      });
-      setDownloadUrl((old) => {
-        if (old) URL.revokeObjectURL(old);
-        return '';
-      });
+      if (previewUrlRef.current) {
+        URL.revokeObjectURL(previewUrlRef.current);
+        previewUrlRef.current = '';
+      }
+      if (downloadUrlRef.current) {
+        URL.revokeObjectURL(downloadUrlRef.current);
+        downloadUrlRef.current = '';
+      }
+      setPreviewUrl('');
+      setDownloadUrl('');
       setOutputDims({ w: 0, h: 0 });
       setOutputSize(0);
       return;
@@ -258,11 +276,13 @@ export default function PassportSheetTool() {
     setIsRendering(true);
 
     const timer = window.setTimeout(async () => {
+      let canvas: HTMLCanvasElement | null = null;
+      let framedTile: HTMLCanvasElement | null = null;
       try {
         const sheetWpx = mmToPx(sheetDimsMm.w);
         const sheetHpx = mmToPx(sheetDimsMm.h);
 
-        const canvas = document.createElement('canvas');
+        canvas = document.createElement('canvas');
         canvas.width = sheetWpx;
         canvas.height = sheetHpx;
         const ctx = canvas.getContext('2d');
@@ -275,7 +295,7 @@ export default function PassportSheetTool() {
 
         const photoWpx = mmToPx(photoPreset.widthMm);
         const photoHpx = mmToPx(photoPreset.heightMm);
-        const framedTile = createFramedTile(
+        framedTile = createFramedTile(
           sourceImg,
           photoWpx,
           photoHpx,
@@ -336,9 +356,15 @@ export default function PassportSheetTool() {
           }
         }
 
+        // Release intermediate tile buffer immediately
+        framedTile.width = 0;
+        framedTile.height = 0;
+        framedTile = null;
+
         // Fast lightweight preview
+        const activeCanvas = canvas;
         const previewBlob = await new Promise<Blob | null>((resolve) =>
-          canvas.toBlob(resolve, 'image/jpeg', 0.88)
+          activeCanvas.toBlob(resolve, 'image/jpeg', 0.88)
         );
         if (!previewBlob || cancelled) return;
 
@@ -346,7 +372,7 @@ export default function PassportSheetTool() {
 
         if (format === 'pdf') {
           const jpgBlob = await new Promise<Blob | null>((resolve) =>
-            canvas.toBlob(resolve, 'image/jpeg', 0.96)
+            activeCanvas.toBlob(resolve, 'image/jpeg', 0.96)
           );
           if (!jpgBlob || cancelled) return;
 
@@ -361,16 +387,16 @@ export default function PassportSheetTool() {
           page.drawImage(embedded, { x: 0, y: 0, width: pageWpt, height: pageHpt });
 
           const pdfBytes = await pdfDoc.save();
-          finalBlob = new Blob([pdfBytes as BlobPart], { type: 'application/pdf' });
+          finalBlob = new Blob([pdfBytes.slice().buffer], { type: 'application/pdf' });
         } else if (format === 'png') {
           const pngBlob = await new Promise<Blob | null>((resolve) =>
-            canvas.toBlob(resolve, 'image/png')
+            activeCanvas.toBlob(resolve, 'image/png')
           );
           if (!pngBlob || cancelled) return;
           finalBlob = pngBlob;
         } else {
           const hqJpg = await new Promise<Blob | null>((resolve) =>
-            canvas.toBlob(resolve, 'image/jpeg', 0.96)
+            activeCanvas.toBlob(resolve, 'image/jpeg', 0.96)
           );
           if (!hqJpg || cancelled) return;
           finalBlob = hqJpg;
@@ -381,14 +407,15 @@ export default function PassportSheetTool() {
         const nextPreview = URL.createObjectURL(previewBlob);
         const nextDownload = URL.createObjectURL(finalBlob);
 
-        setPreviewUrl((old) => {
-          if (old) URL.revokeObjectURL(old);
-          return nextPreview;
-        });
-        setDownloadUrl((old) => {
-          if (old) URL.revokeObjectURL(old);
-          return nextDownload;
-        });
+        if (previewUrlRef.current) URL.revokeObjectURL(previewUrlRef.current);
+        if (downloadUrlRef.current && downloadUrlRef.current !== previewUrlRef.current) {
+          URL.revokeObjectURL(downloadUrlRef.current);
+        }
+        previewUrlRef.current = nextPreview;
+        downloadUrlRef.current = nextDownload;
+
+        setPreviewUrl(nextPreview);
+        setDownloadUrl(nextDownload);
         setOutputDims({ w: sheetWpx, h: sheetHpx });
         setOutputSize(finalBlob.size);
       } catch {
@@ -396,6 +423,14 @@ export default function PassportSheetTool() {
           setError('Failed to render print sheet. Please try a smaller photo.');
         }
       } finally {
+        if (framedTile) {
+          framedTile.width = 0;
+          framedTile.height = 0;
+        }
+        if (canvas) {
+          canvas.width = 0;
+          canvas.height = 0;
+        }
         if (!cancelled) setIsRendering(false);
       }
     }, 85);
@@ -533,7 +568,7 @@ export default function PassportSheetTool() {
           e.preventDefault();
           setIsDragging(false);
           const file = e.dataTransfer.files?.[0];
-          if (file) loadFile(file);
+          if (file) void loadFile(file);
         }}
         onClick={() => fileInputRef.current?.click()}
         className={`studio-card rounded-3xl border-2 border-dashed transition-all cursor-pointer text-center ${
@@ -547,12 +582,12 @@ export default function PassportSheetTool() {
         <input
           ref={fileInputRef}
           type="file"
-          accept="image/*"
+          accept="image/*,.heic,.heif,.avif,.jfif"
           className="hidden"
           onChange={(e) => {
             const file = e.target.files?.[0];
             if (file) {
-              loadFile(file);
+              void loadFile(file);
               e.target.value = '';
             }
           }}
@@ -576,7 +611,7 @@ export default function PassportSheetTool() {
               {sourceImg ? `Loaded: ${fileName} (Click to replace)` : 'Upload your passport photo (or drop / Ctrl+V)'}
             </p>
             <p className="text-xs text-zinc-500">
-              300 DPI print accuracy · {layoutCalc.maxCopies} copies fit on {paperPreset.label} ({orientation})
+              300 DPI print accuracy · {layoutCalc.maxCopies} copies fit on {paperPreset.label} ({orientation}) · JPG, PNG, WEBP, AVIF, HEIC
             </p>
           </div>
         </div>
