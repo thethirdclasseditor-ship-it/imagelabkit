@@ -88,6 +88,8 @@ async function generateSitemaps(): Promise<void> {
     { loc: `${SITE_URL}/bcs`, lastmod: todayIso },
     { loc: `${SITE_URL}/mock-test`, lastmod: todayIso },
     { loc: `${SITE_URL}/daily`, lastmod: todayIso },
+    { loc: `${SITE_URL}/battle`, lastmod: todayIso },
+    { loc: `${SITE_URL}/doubts`, lastmod: todayIso },
     { loc: `${SITE_URL}/meme-studio`, lastmod: todayIso },
     { loc: `${SITE_URL}/leaderboard`, lastmod: todayIso },
     { loc: `${SITE_URL}/planner`, lastmod: todayIso },
