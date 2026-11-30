@@ -9,6 +9,7 @@ import 'katex/dist/katex.min.css';
 import '@/styles/global.css';
 import '@/styles/study.css';
 import '@/styles/retention.css';
+import '@/styles/social.css';
 
 import { BRAND } from '@config/brand';
 import { ThemeToggle } from '@features/layout/ThemeToggle';
@@ -113,6 +114,20 @@ const safeJsonLd = (obj: Record<string, unknown>) =>
             দৈনিক কুইজ
           </a>
           <a
+            href="/battle"
+            class="header-nav-link"
+            aria-current={currentPath.startsWith('/battle') ? 'page' : undefined}
+          >
+            1v1 ব্যাটল
+          </a>
+          <a
+            href="/doubts"
+            class="header-nav-link"
+            aria-current={currentPath.startsWith('/doubts') ? 'page' : undefined}
+          >
+            ডাউট ফোরাম
+          </a>
+          <a
             href="/review"
             class="header-nav-link"
             aria-current={currentPath.startsWith('/review') ? 'page' : undefined}
@@ -120,25 +135,11 @@ const safeJsonLd = (obj: Record<string, unknown>) =>
             রিভিশন
           </a>
           <a
-            href="/mock-test"
-            class="header-nav-link"
-            aria-current={currentPath.startsWith('/mock-test') ? 'page' : undefined}
-          >
-            মডেল টেস্ট
-          </a>
-          <a
             href="/leaderboard"
             class="header-nav-link"
             aria-current={currentPath.startsWith('/leaderboard') ? 'page' : undefined}
           >
             র‍্যাংকিং
-          </a>
-          <a
-            href="/meme-studio"
-            class="header-nav-link"
-            aria-current={currentPath.startsWith('/meme-studio') ? 'page' : undefined}
-          >
-            মিম স্টুডিও
           </a>
         </nav>
 
@@ -167,14 +168,24 @@ const safeJsonLd = (obj: Record<string, unknown>) =>
         <span>হোম</span>
       </a>
       <a
-        href="/daily"
+        href="/battle"
         class="bottom-nav-item"
-        aria-current={currentPath.startsWith('/daily') ? 'page' : undefined}
+        aria-current={currentPath.startsWith('/battle') ? 'page' : undefined}
       >
         <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
           <polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2" />
         </svg>
-        <span>দৈনিক</span>
+        <span>ব্যাটল</span>
+      </a>
+      <a
+        href="/doubts"
+        class="bottom-nav-item"
+        aria-current={currentPath.startsWith('/doubts') ? 'page' : undefined}
+      >
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z" />
+        </svg>
+        <span>ডাউট</span>
       </a>
       <a
         href="/review"
@@ -186,21 +197,6 @@ const safeJsonLd = (obj: Record<string, unknown>) =>
           <path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z" />
         </svg>
         <span>রিভিশন</span>
-      </a>
-      <a
-        href="/leaderboard"
-        class="bottom-nav-item"
-        aria-current={currentPath.startsWith('/leaderboard') ? 'page' : undefined}
-      >
-        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-          <path d="M6 9H4.5a2.5 2.5 0 0 1 0-5H6" />
-          <path d="M18 9h1.5a2.5 2.5 0 0 0 0-5H18" />
-          <path d="M4 22h16" />
-          <path d="M10 14.66V17c0 .55-.47.98-.97 1.21C7.85 18.75 7 20.24 7 22" />
-          <path d="M14 14.66V17c0 .55-.47.98-.97 1.21C16.15 18.75 17 20.24 17 22" />
-          <path d="M18 2H6v7a6 6 0 0 0 12 0V2Z" />
-        </svg>
-        <span>র‍্যাংকিং</span>
       </a>
     </nav>
   </body>
