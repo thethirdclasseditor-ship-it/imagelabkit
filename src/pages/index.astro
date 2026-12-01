@@ -13,7 +13,7 @@ const homeSchema = {
   operatingSystem: 'All',
   offers: { '@type': 'Offer', price: '0', priceCurrency: 'USD' },
   description:
-    'Fast browser image converter, compressor, image merger (NID front-back A4), passport photo print sheet maker, visual cropper, privacy blur, EXIF remover, Bangla & English OCR, word counter, text compare, QR code generator & scanner, barcode generator, and full private PDF suite (unlock, AES-256 protect, permanent redaction, Bates numbering, merge, compress, sign) on ImageLabKit.',
+    'Fast browser image converter, compressor, exam & visa photo compliance validator (Teletalk, UPSC, NEET, DS-160), CR80 PVC ID card cutter (NID, e-Aadhaar), 4×6 thermal shipping label cropper & SKU sorter, image merger (NID front-back A4), passport photo print sheet maker, visual cropper, privacy blur, EXIF remover, Bangla & English OCR, QR code generator & scanner, barcode generator, and full private PDF suite (unlock, AES-256 protect, permanent redaction, Bates numbering, merge, compress, sign) on ImageLabKit.',
 };
 
 interface ToolCard {
@@ -85,6 +85,22 @@ const rawPdfStudioTools: ToolCard[] = [
     keywords: 'bates numbering legal discovery stamp prefix exhibit csv batch pdf',
   },
   {
+    href: '/shipping-label-cropper',
+    title: '4×6 Shipping Label Cropper',
+    desc: 'Meesho, Flipkart, Amazon 4×6 & SKU sort.',
+    tag: 'New',
+    icon: 'lucide:package',
+    keywords: 'meesho flipkart amazon daraz pathao steadfast redx thermal 4x6 shipping label cropper sku sort picklist a4 4up pdf',
+  },
+  {
+    href: '/id-card-cutter',
+    title: 'CR80 PVC ID Card Cutter',
+    desc: 'Unlock & cut NID, e-Aadhaar & Voter ID to 85.6×54 mm.',
+    tag: 'New',
+    icon: 'lucide:credit-card',
+    keywords: 'nid smart card eaadhaar aadhaar voter id epic pan cr80 pvc card cutter 300dpi a4 4x6 print pdf',
+  },
+  {
     href: '/image-to-pdf',
     title: 'Image to PDF',
     desc: 'Merge unlimited photos into clean A4.',
@@ -144,6 +160,14 @@ const rawPdfStudioTools: ToolCard[] = [
 
 const rawImageStudioTools: ToolCard[] = [
   {
+    href: '/exam-photo-validator',
+    title: 'Exam & Visa Photo Validator',
+    desc: 'Teletalk, UPSC, NEET & DS-160 compliance auto-fix.',
+    tag: 'New',
+    icon: 'lucide:user-check',
+    keywords: 'teletalk bcs bpsc bd epassport nu admission upsc neet gate us ds160 uk schengen visa photo signature validator min max kb 300dpi name date',
+  },
+  {
     href: '/image-to-text',
     title: 'Image to Text (OCR)',
     desc: 'Extract English, বাংলা & handwritten text.',
@@ -155,7 +179,7 @@ const rawImageStudioTools: ToolCard[] = [
     href: '/merge-images',
     title: 'Merge Images (NID A4)',
     desc: 'Side-by-side, vertical, grid & NID front-back A4.',
-    tag: 'New',
+    tag: 'Document',
     icon: 'lucide:image-plus',
     keywords: 'combine join photos side by side nid id card front back a4 collage',
   },
@@ -163,7 +187,7 @@ const rawImageStudioTools: ToolCard[] = [
     href: '/passport-photo-sheet',
     title: 'Passport Photo Print Sheet',
     desc: '300 DPI A4 & 4×6 printable sheets with cut guides.',
-    tag: 'New',
+    tag: 'Print',
     icon: 'lucide:printer',
     keywords: 'passport stamp photo sheet 4x6 a4 print bd 40x50 visa 300dpi',
   },
@@ -187,7 +211,7 @@ const rawImageStudioTools: ToolCard[] = [
     href: '/text-compare',
     title: 'Text Compare (Diff)',
     desc: 'Compare two drafts or code blocks side-by-side.',
-    tag: 'New',
+    tag: 'Text',
     icon: 'lucide:arrow-left-right',
     keywords: 'diff checker compare text bangla code changes highlight docx pdf',
   },
@@ -246,7 +270,7 @@ const rawGraphicsTools: ToolCard[] = [
     href: '/qr-code-reader',
     title: 'QR Code Reader & Scanner',
     desc: 'Decode QR codes from images, Ctrl+V screenshots or live camera.',
-    tag: 'New',
+    tag: 'Scanner',
     icon: 'lucide:scan-line',
     keywords: 'qr scan read decode camera screenshot image wifi link scanner reader',
   },
@@ -335,7 +359,7 @@ const filterTabs = [
 
 <Layout
   title="ImageLabKit — Free Online Image, PDF & Graphics Studio"
-  description="Convert HEIC, AVIF, JPG, PNG, WEBP, SVG, BMP & ICO, compress to target KB, merge NID front-back A4, make 300 DPI passport photo sheets, extract Bangla & English text (OCR), and unlock, AES-256 protect, permanently redact, Bates-number, merge, compress, or sign PDFs privately on ImageLabKit."
+  description="Convert HEIC, AVIF, JPG, PNG, WEBP, SVG, BMP & ICO, validate Teletalk, UPSC, NEET & DS-160 exam/visa photos, cut CR80 PVC NID/e-Aadhaar cards, crop 4×6 Meesho/Flipkart/Amazon shipping labels, extract Bangla & English OCR, and unlock, AES-256 protect, permanently redact, Bates-number, merge, compress, or sign PDFs privately on ImageLabKit."
   schemas={[homeSchema]}
 >
   <!-- Hero & Primary Studio -->
@@ -366,7 +390,7 @@ const filterTabs = [
           id="tool-search-input"
           type="search"
           autocomplete="off"
-          placeholder="Search tools: unlock pdf, redact, bates, merge pdf, nid, 50kb, ocr, qr..."
+          placeholder="Search tools: unlock pdf, redact, bates, teletalk, pvc nid, 4x6 label, 50kb, ocr..."
           aria-label="Search tools"
           class="w-full pl-10 pr-9 py-2.5 rounded-2xl border border-zinc-200 dark:border-zinc-800 bg-zinc-50/70 dark:bg-zinc-900/70 text-xs sm:text-sm text-zinc-950 dark:text-zinc-100 placeholder:text-zinc-400 focus:outline-none focus:ring-2 focus:ring-blue-500/40 focus:border-blue-500 transition"
         />
@@ -440,7 +464,7 @@ const filterTabs = [
         No matching tools found
       </p>
       <p class="text-xs text-zinc-500">
-        Try searching with simpler keywords like "pdf", "unlock", "redact", "compress", "passport", "nid", "ocr", or "qr".
+        Try searching with simpler keywords like "pdf", "unlock", "redact", "label", "pvc", "teletalk", "upsc", "nid", "ocr", or "qr".
       </p>
       <button
         id="reset-search-btn"
