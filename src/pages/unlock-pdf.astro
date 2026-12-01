@@ -1,0 +1,147 @@
+---
+import { Icon } from 'astro-icon/components';
+import Layout from '../layouts/Layout.astro';
+import UnlockProtectPdfTool from '../components/UnlockProtectPdfTool';
+
+const siteBase = Astro.site?.toString().replace(/\/$/, '') ?? 'https://imagelabkit.com';
+const pageUrl = `${siteBase}/unlock-pdf`;
+
+const title = 'Unlock PDF Free Online — Remove Password Without Uploading | ImageLabKit';
+const description =
+  'Remove passwords and printing restrictions from bank statements, e-Aadhaar, NID, and salary slip PDFs locally inside your browser using QPDF WebAssembly. Zero uploads, unlimited batch unlocking.';
+
+const faqs = [
+  {
+    q: 'Is it safe to unlock my bank statement, credit card bill, or e-Aadhaar PDF here?',
+    a: 'Yes. Unlike server-side unlockers where you must upload your financial PDF and type your DOB or PAN password onto a remote server, ImageLabKit runs QPDF compiled to WebAssembly strictly inside your browser tab—0 bytes are uploaded.',
+  },
+  {
+    q: 'Can I remove printing or copying restrictions if I do not have a password?',
+    a: 'Yes. If a PDF opens freely without asking for a password but disables printing, text copying, or merging (an owner permissions lock), simply leave the password field blank and click Unlock PDF.',
+  },
+  {
+    q: 'Does unlocking a PDF reduce text sharpness or alter formatting?',
+    a: 'No. QPDF decrypts the PDF streams and strips the encryption dictionary losslessly, preserving every vector font, bookmark, table, and high-resolution scan identically.',
+  },
+  {
+    q: 'Can I also add an AES-256 password back onto a PDF?',
+    a: 'Yes. Switch to the Protect PDF (AES-256) tab above or visit our dedicated Protect PDF page to lock any PDF with strong 256-bit AES encryption and custom printing/copying permissions.',
+  },
+];
+
+const softwareSchema = {
+  '@context': 'https://schema.org',
+  '@type': 'WebApplication',
+  name: 'ImageLabKit Free Zero-Upload PDF Password Unlocker',
+  url: pageUrl,
+  applicationCategory: 'UtilitiesApplication',
+  operatingSystem: 'All (Web Browser)',
+  browserRequirements: 'Requires HTML5, JavaScript, and WebAssembly',
+  featureList: [
+    'Remove user passwords from bank statements, e-Aadhaar, and KYC PDFs locally',
+    'Strip owner printing, editing, and copying restrictions with one click',
+    'Batch unlock multiple PDFs with ZIP export',
+    'Built-in AES-256 PDF password protection mode',
+    '100% local QPDF WebAssembly execution with zero uploads',
+  ],
+  offers: { '@type': 'Offer', price: '0', priceCurrency: 'USD' },
+  description,
+};
+
+const breadcrumbSchema = {
+  '@context': 'https://schema.org',
+  '@type': 'BreadcrumbList',
+  itemListElement: [
+    { '@type': 'ListItem', position: 1, name: 'Home', item: siteBase },
+    { '@type': 'ListItem', position: 2, name: 'Unlock PDF', item: pageUrl },
+  ],
+};
+---
+
+<Layout
+  title={title}
+  description={description}
+  schemas={[softwareSchema, breadcrumbSchema]}
+>
+  <article class="max-w-6xl mx-auto px-4 sm:px-6 pt-7 sm:pt-11 pb-12">
+    <nav aria-label="Breadcrumb" class="text-xs text-zinc-500 mb-6 flex items-center gap-1.5">
+      <a href="/" class="hover:text-zinc-950 dark:hover:text-white transition">Home</a>
+      <span class="opacity-40">/</span>
+      <span class="text-zinc-700 font-medium">Unlock PDF</span>
+    </nav>
+
+    <header class="text-center max-w-2xl mx-auto mb-9 animate-fade-up">
+      <h1 class="text-3xl sm:text-5xl font-extrabold tracking-tight text-zinc-950 leading-[1.1]">
+        Unlock PDF Password
+      </h1>
+      <p class="text-zinc-500 mt-3 text-sm sm:text-base font-medium">
+        Permanently remove passwords &amp; print restrictions from bank statements, e-Aadhaar, and KYC PDFs locally — 0 bytes uploaded.
+      </p>
+    </header>
+
+    <UnlockProtectPdfTool client:only="react" initialMode="unlock">
+      <div
+        slot="fallback"
+        class="studio-card rounded-3xl min-h-[420px] flex flex-col items-center justify-center gap-3 p-8 text-center"
+      >
+        <div class="w-8 h-8 rounded-full border-2 border-blue-600 border-t-transparent animate-spin"></div>
+        <p class="text-xs font-semibold text-zinc-500">Loading Local QPDF Engine...</p>
+      </div>
+    </UnlockProtectPdfTool>
+
+    <div class="max-w-4xl mx-auto mt-16 space-y-10">
+      <section class="grid sm:grid-cols-3 gap-4">
+        <div class="studio-card rounded-2xl p-5">
+          <h2 class="font-bold text-zinc-950 text-sm">Passwords Never Leave Device</h2>
+          <p class="text-xs text-zinc-500 mt-1.5 leading-relaxed">
+            Decrypt bank statements, salary slips, and e-Aadhaar files safely in browser RAM with zero server transmission.
+          </p>
+        </div>
+        <div class="studio-card rounded-2xl p-5">
+          <h2 class="font-bold text-zinc-950 text-sm">100% Lossless Decryption</h2>
+          <p class="text-xs text-zinc-500 mt-1.5 leading-relaxed">
+            Powered by official QPDF WebAssembly—removes RC4 and AES-128/256 encryption without altering fonts, tables, or resolution.
+          </p>
+        </div>
+        <div class="studio-card rounded-2xl p-5">
+          <h2 class="font-bold text-zinc-950 text-sm">Unlimited Batch Unlocking</h2>
+          <p class="text-xs text-zinc-500 mt-1.5 leading-relaxed">
+            No 2-file limits or daily paywalls. Unlock entire folders of monthly statements and download them in one ZIP.
+          </p>
+        </div>
+      </section>
+
+      <section>
+        <h2 class="text-lg font-bold text-zinc-950 mb-4">Questions</h2>
+        <div class="divide-y divide-zinc-200/80 studio-card rounded-3xl overflow-hidden">
+          {faqs.map((faq) => (
+            <details class="group px-6 py-4">
+              <summary class="flex items-center justify-between gap-4 font-semibold text-sm text-zinc-900 cursor-pointer list-none">
+                <span>{faq.q}</span>
+                <Icon
+                  name="lucide:chevron-down"
+                  class="w-4 h-4 text-zinc-400 shrink-0 group-open:rotate-180 transition-transform duration-200"
+                  aria-hidden="true"
+                />
+              </summary>
+              <p class="text-xs sm:text-[13.5px] text-zinc-500 mt-2.5 leading-relaxed pr-6">
+                {faq.a}
+              </p>
+            </details>
+          ))}
+        </div>
+      </section>
+
+      <nav aria-label="Related PDF Security Tools" class="pt-4">
+        <h2 class="text-sm font-bold text-zinc-900 mb-3">Related PDF security tools</h2>
+        <div class="flex flex-wrap gap-2">
+          <a href="/protect-pdf" class="px-3.5 py-2 rounded-xl bg-white border border-zinc-200/90 text-xs font-semibold text-zinc-600 hover:text-zinc-950 transition">Protect PDF (AES-256)</a>
+          <a href="/redact-pdf" class="px-3.5 py-2 rounded-xl bg-white border border-zinc-200/90 text-xs font-semibold text-zinc-600 hover:text-zinc-950 transition">Redact PDF Permanently</a>
+          <a href="/bates-numbering-pdf" class="px-3.5 py-2 rounded-xl bg-white border border-zinc-200/90 text-xs font-semibold text-zinc-600 hover:text-zinc-950 transition">Bates Numbering PDF</a>
+          <a href="/merge-pdf" class="px-3.5 py-2 rounded-xl bg-white border border-zinc-200/90 text-xs font-semibold text-zinc-600 hover:text-zinc-950 transition">Merge PDF</a>
+          <a href="/compress-pdf" class="px-3.5 py-2 rounded-xl bg-white border border-zinc-200/90 text-xs font-semibold text-zinc-600 hover:text-zinc-950 transition">Compress PDF</a>
+        </div>
+      </nav>
+    </div>
+  </article>
+</Layout>
