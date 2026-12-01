@@ -11,19 +11,22 @@ export const TOOL_STATUS: Record<string, ToolStatus> = {
   // PDF Suite
   '/merge-pdf': 'live',
   '/compress-pdf': 'live',
-  '/image-to-pdf': 'live',
-  '/pdf-to-jpg': 'live',
-  '/split-pdf': 'live',
   '/unlock-pdf': 'live',
   '/protect-pdf': 'live',
   '/redact-pdf': 'live',
   '/bates-numbering-pdf': 'live',
+  '/shipping-label-cropper': 'live',
+  '/id-card-cutter': 'live',
+  '/image-to-pdf': 'live',
+  '/pdf-to-jpg': 'live',
+  '/split-pdf': 'live',
   '/add-page-numbers-pdf': 'live',
   '/pdf-to-text': 'live',
   '/sign-pdf': 'live',
   '/organize-pdf': 'live',
 
   // Image & Text Studio
+  '/exam-photo-validator': 'live',
   '/image-to-text': 'live',
   '/merge-images': 'live',
   '/passport-photo-sheet': 'live',
@@ -48,9 +51,9 @@ export const TOOL_STATUS: Record<string, ToolStatus> = {
 /** Optional slim site-wide announcement banner (set enabled: true to display) */
 export const SITE_BANNER = {
   enabled: false,
-  text: 'New: Zero-Upload PDF Unlock, AES-256 Protect, Permanent Redact & Bates Numbering are live.',
-  href: '/unlock-pdf',
-  ctaLabel: 'Try Unlock PDF',
+  text: 'New: Exam/Visa Photo Validator, CR80 PVC ID Cutter & 4×6 Shipping Label Cropper are live.',
+  href: '/exam-photo-validator',
+  ctaLabel: 'Try Validator',
 };
 
 export function getToolStatus(href: string): ToolStatus {
