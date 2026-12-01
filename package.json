@@ -1,7 +1,7 @@
 {
   "name": "imagelab-free",
   "type": "module",
-  "version": "2.11.0",
+  "version": "2.12.0",
   "scripts": {
     "dev": "astro dev",
     "build": "astro build",
@@ -12,6 +12,7 @@
     "@astrojs/sitemap": "^3.3.0",
     "@fontsource/inter": "^5.2.5",
     "@fontsource/plus-jakarta-sans": "^5.2.5",
+    "@huggingface/transformers": "^3.5.0",
     "@iconify-json/lucide": "^1.2.0",
     "@jsquash/jpeg": "^1.5.0",
     "@jsquash/webp": "^1.4.0",
