@@ -1,0 +1,148 @@
+---
+import { Icon } from 'astro-icon/components';
+import Layout from '../layouts/Layout.astro';
+import ExamPhotoValidatorTool from '../components/ExamPhotoValidatorTool';
+
+const siteBase = Astro.site?.toString().replace(/\/$/, '') ?? 'https://imagelabkit.com';
+const pageUrl = `${siteBase}/exam-photo-validator`;
+
+const title = 'Exam & Visa Photo Compliance Validator & Maker (Teletalk, UPSC, NEET, DS-160) | ImageLabKit';
+const description =
+  'Validate and auto-fix photos and signatures for Bangladesh Teletalk/BCS (300×300, 300×80), BD e-Passport (45×55mm), UPSC, NEET, GATE, US DS-160, UK, and Schengen visa portals. Enforces strict min/max KB, 300 DPI, biometric head guides, and Name & Date strips locally.';
+
+const faqs = [
+  {
+    q: 'Why do government portals reject a photo even when its dimensions look correct?',
+    a: 'Strict portals check four hidden rules simultaneously: exact pixel width and height, JPEG format (not PNG/WEBP renamed to .jpg), maximum file size ceiling, and minimum file size floor (for example, Teletalk requires ≥ 4 KB for photos and ≥ 3 KB for signatures, while UPSC requires ≥ 20 KB). ImageLabKit checks and fixes all four automatically.',
+  },
+  {
+    q: 'How does the Name & Date strip work for UPSC and NEET forms?',
+    a: 'Enable "Add Name & Date Strip" in the right panel, enter your full name and photo date, and ImageLabKit automatically draws a crisp white bottom strip with centered bold lettering inside the exact final pixel dimensions.',
+  },
+  {
+    q: 'Does the green biometric face guide get saved onto my downloaded photo?',
+    a: 'Never. The biometric head-height oval (50%–69% for US DS-160, 70%–80% for BD e-Passport and Schengen, 80% for NEET) is a visual framing overlay on your screen only and is never embedded into the downloaded JPG.',
+  },
+  {
+    q: 'Are my passport photos or handwritten signatures uploaded to any server?',
+    a: 'No. Every validation check, crop, paper whitener, DPI stamp, and KB tuner executes 100% locally inside your browser with zero uploads.',
+  },
+];
+
+const softwareSchema = {
+  '@context': 'https://schema.org',
+  '@type': 'WebApplication',
+  name: 'ImageLabKit Exam & Visa Photo Compliance Validator',
+  url: pageUrl,
+  applicationCategory: 'UtilitiesApplication',
+  operatingSystem: 'All (Web Browser)',
+  browserRequirements: 'Requires HTML5 Canvas and JavaScript',
+  featureList: [
+    'Instant Pass/Fail compliance audit for Teletalk/BCS, BD e-Passport, NU, UPSC, NEET, GATE, US DS-160, UK, and Schengen portals',
+    'Dual Min-KB and Max-KB automatic JPEG tuner with 300 DPI metadata header',
+    'Interactive biometric head-height SVG framing guide overlay',
+    'One-click Name & Date of Photo strip generator for UPSC and NEET',
+    'Signature paper shadow whitener (#FFFFFF background)',
+    '100% private client-side execution with zero uploads',
+  ],
+  offers: { '@type': 'Offer', price: '0', priceCurrency: 'USD' },
+  description,
+};
+
+const breadcrumbSchema = {
+  '@context': 'https://schema.org',
+  '@type': 'BreadcrumbList',
+  itemListElement: [
+    { '@type': 'ListItem', position: 1, name: 'Home', item: siteBase },
+    { '@type': 'ListItem', position: 2, name: 'Exam & Visa Photo Validator', item: pageUrl },
+  ],
+};
+---
+
+<Layout
+  title={title}
+  description={description}
+  schemas={[softwareSchema, breadcrumbSchema]}
+>
+  <article class="max-w-6xl mx-auto px-4 sm:px-6 pt-7 sm:pt-11 pb-12">
+    <nav aria-label="Breadcrumb" class="text-xs text-zinc-500 mb-6 flex items-center gap-1.5">
+      <a href="/" class="hover:text-zinc-950 dark:hover:text-white transition">Home</a>
+      <span class="opacity-40">/</span>
+      <span class="text-zinc-700 font-medium">Exam &amp; Visa Photo Validator</span>
+    </nav>
+
+    <header class="text-center max-w-2xl mx-auto mb-9 animate-fade-up">
+      <h1 class="text-3xl sm:text-5xl font-extrabold tracking-tight text-zinc-950 leading-[1.1]">
+        Exam &amp; Visa Photo Validator
+      </h1>
+      <p class="text-zinc-500 mt-3 text-sm sm:text-base font-medium">
+        Validate &amp; auto-fix photos and signatures for Teletalk, BD e-Passport, UPSC, NEET, GATE, US DS-160, UK &amp; Schengen portals — strict min/max KB, 300 DPI &amp; zero uploads.
+      </p>
+    </header>
+
+    <ExamPhotoValidatorTool client:only="react">
+      <div
+        slot="fallback"
+        class="studio-card rounded-3xl min-h-[420px] flex flex-col items-center justify-center gap-3 p-8 text-center"
+      >
+        <div class="w-8 h-8 rounded-full border-2 border-blue-600 border-t-transparent animate-spin"></div>
+        <p class="text-xs font-semibold text-zinc-500">Loading Compliance Validator...</p>
+      </div>
+    </ExamPhotoValidatorTool>
+
+    <div class="max-w-4xl mx-auto mt-16 space-y-10">
+      <section class="grid sm:grid-cols-3 gap-4">
+        <div class="studio-card rounded-2xl p-5">
+          <h2 class="font-bold text-zinc-950 text-sm">Dual Min &amp; Max KB Tuning</h2>
+          <p class="text-xs text-zinc-500 mt-1.5 leading-relaxed">
+            Hits both minimum floors (like UPSC’s 20 KB or Teletalk’s 4 KB minimum) and strict upper caps with exact 300 DPI JFIF headers.
+          </p>
+        </div>
+        <div class="studio-card rounded-2xl p-5">
+          <h2 class="font-bold text-zinc-950 text-sm">Biometric Head Guides &amp; Strips</h2>
+          <p class="text-xs text-zinc-500 mt-1.5 leading-relaxed">
+            Align faces cleanly inside 50–69% US DS-160 or 70–80% e-Passport/Schengen zones and toggle crisp Name &amp; Date strips in one click.
+          </p>
+        </div>
+        <div class="studio-card rounded-2xl p-5">
+          <h2 class="font-bold text-zinc-950 text-sm">Signature Paper Whitener</h2>
+          <p class="text-xs text-zinc-500 mt-1.5 leading-relaxed">
+            Cleanly lifts grey smartphone shadows off white-paper signatures while keeping dark ink sharp for Teletalk, UPSC, and GATE.
+          </p>
+        </div>
+      </section>
+
+      <section>
+        <h2 class="text-lg font-bold text-zinc-950 mb-4">Questions</h2>
+        <div class="divide-y divide-zinc-200/80 studio-card rounded-3xl overflow-hidden">
+          {faqs.map((faq) => (
+            <details class="group px-6 py-4">
+              <summary class="flex items-center justify-between gap-4 font-semibold text-sm text-zinc-900 cursor-pointer list-none">
+                <span>{faq.q}</span>
+                <Icon
+                  name="lucide:chevron-down"
+                  class="w-4 h-4 text-zinc-400 shrink-0 group-open:rotate-180 transition-transform duration-200"
+                  aria-hidden="true"
+                />
+              </summary>
+              <p class="text-xs sm:text-[13.5px] text-zinc-500 mt-2.5 leading-relaxed pr-6">
+                {faq.a}
+              </p>
+            </details>
+          ))}
+        </div>
+      </section>
+
+      <nav aria-label="Related Photo Tools" class="pt-4">
+        <h2 class="text-sm font-bold text-zinc-900 mb-3">Related ID &amp; portal photo tools</h2>
+        <div class="flex flex-wrap gap-2">
+          <a href="/passport-photo-sheet" class="px-3.5 py-2 rounded-xl bg-white border border-zinc-200/90 text-xs font-semibold text-zinc-600 hover:text-zinc-950 transition">Passport Photo Print Sheet</a>
+          <a href="/merge-images" class="px-3.5 py-2 rounded-xl bg-white border border-zinc-200/90 text-xs font-semibold text-zinc-600 hover:text-zinc-950 transition">Merge Images (NID A4)</a>
+          <a href="/resize-photo-300x300" class="px-3.5 py-2 rounded-xl bg-white border border-zinc-200/90 text-xs font-semibold text-zinc-600 hover:text-zinc-950 transition">300×300 Photo Resizer</a>
+          <a href="/resize-signature-300x80" class="px-3.5 py-2 rounded-xl bg-white border border-zinc-200/90 text-xs font-semibold text-zinc-600 hover:text-zinc-950 transition">300×80 Signature Resizer</a>
+          <a href="/compress-image-to-50kb" class="px-3.5 py-2 rounded-xl bg-white border border-zinc-200/90 text-xs font-semibold text-zinc-600 hover:text-zinc-950 transition">Compress to 50KB</a>
+        </div>
+      </nav>
+    </div>
+  </article>
+</Layout>
