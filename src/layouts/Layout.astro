@@ -239,53 +239,65 @@ const navMenus: { label: string; items: NavItem[] }[] = rawNavMenus.map((menu) =
         </a>
 
         <nav aria-label="Main navigation" class="hidden md:flex items-center gap-0.5 lg:gap-1">
-          {navMenus.map((menu) => (
-            <div class="relative group nav-dropdown">
-              <button
-                type="button"
-                aria-haspopup="true"
-                aria-expanded="false"
-                class="nav-dropdown-btn inline-flex items-center gap-1 px-2.5 lg:px-3 py-2 rounded-xl text-[13px] lg:text-[13.5px] font-medium text-zinc-600 hover:text-zinc-950 hover:bg-zinc-100 transition cursor-pointer"
-              >
-                <span>{menu.label}</span>
-                <Icon
-                  name="lucide:chevron-down"
-                  class="w-3.5 h-3.5 opacity-55 group-hover:rotate-180 transition-transform duration-200"
-                  aria-hidden="true"
-                />
-              </button>
+          {navMenus.map((menu, menuIdx) => {
+            const isTwoCol = menu.items.length > 8;
+            const alignClass = menuIdx >= 3 ? 'right-0' : 'left-0';
+            return (
+              <div class="relative group nav-dropdown">
+                <button
+                  type="button"
+                  aria-haspopup="true"
+                  aria-expanded="false"
+                  class="nav-dropdown-btn inline-flex items-center gap-1 px-2.5 lg:px-3 py-2 rounded-xl text-[13px] lg:text-[13.5px] font-medium text-zinc-600 hover:text-zinc-950 hover:bg-zinc-100 transition cursor-pointer"
+                >
+                  <span>{menu.label}</span>
+                  <Icon
+                    name="lucide:chevron-down"
+                    class="w-3.5 h-3.5 opacity-55 group-hover:rotate-180 transition-transform duration-200"
+                    aria-hidden="true"
+                  />
+                </button>
 
-              <div class="nav-dropdown-panel invisible opacity-0 translate-y-1 group-hover:visible group-hover:opacity-100 group-hover:translate-y-0 group-focus-within:visible group-focus-within:opacity-100 group-focus-within:translate-y-0 transition-all duration-150 absolute left-0 top-full pt-2 w-80 z-50">
-                <div class="studio-card rounded-2xl p-1.5 space-y-0.5 max-h-[78vh] overflow-y-auto">
-                  {menu.items.map((item) => (
-                    <a
-                      href={item.href}
-                      class={`flex items-start gap-3 px-3 py-2.5 rounded-xl hover:bg-zinc-100 transition group/item ${
-                        item.soon ? 'opacity-75' : ''
-                      }`}
-                    >
-                      <span class="w-8 h-8 rounded-lg bg-zinc-100 border border-zinc-200/80 text-zinc-600 group-hover/item:bg-blue-600 group-hover/item:text-white group-hover/item:border-blue-600 flex items-center justify-center shrink-0 mt-0.5 transition-colors">
-                        <Icon name={item.icon} class="w-4 h-4" aria-hidden="true" />
-                      </span>
-                      <div class="min-w-0 flex-1">
-                        <div class="flex items-center justify-between gap-2">
-                          <span class="text-[13px] font-semibold text-zinc-900 group-hover/item:text-blue-600 dark:group-hover/item:text-blue-400 transition truncate">
-                            {item.name}
-                          </span>
-                          {item.soon && (
-                            <span class="px-1.5 py-0.5 rounded-md bg-amber-500/15 text-amber-700 dark:text-amber-300 text-[10px] font-bold uppercase tracking-wide shrink-0">
-                              Soon
+                <div
+                  class={`nav-dropdown-panel invisible opacity-0 translate-y-1 group-hover:visible group-hover:opacity-100 group-hover:translate-y-0 group-focus-within:visible group-focus-within:opacity-100 group-focus-within:translate-y-0 transition-all duration-150 absolute top-full pt-2 z-50 ${alignClass} ${
+                    isTwoCol ? 'w-[560px] max-w-[calc(100vw-2rem)]' : 'w-80'
+                  }`}
+                >
+                  <div
+                    class={`studio-card rounded-2xl max-h-[78vh] overflow-y-auto ${
+                      isTwoCol ? 'p-2 grid grid-cols-2 gap-1' : 'p-1.5 space-y-0.5'
+                    }`}
+                  >
+                    {menu.items.map((item) => (
+                      <a
+                        href={item.href}
+                        class={`flex items-start gap-2.5 px-3 py-2.5 rounded-xl hover:bg-zinc-100 transition group/item ${
+                          item.soon ? 'opacity-75' : ''
+                        }`}
+                      >
+                        <span class="w-8 h-8 rounded-lg bg-zinc-100 border border-zinc-200/80 text-zinc-600 group-hover/item:bg-blue-600 group-hover/item:text-white group-hover/item:border-blue-600 flex items-center justify-center shrink-0 mt-0.5 transition-colors">
+                          <Icon name={item.icon} class="w-4 h-4" aria-hidden="true" />
+                        </span>
+                        <div class="min-w-0 flex-1">
+                          <div class="flex items-center justify-between gap-2">
+                            <span class="text-[13px] font-semibold text-zinc-900 group-hover/item:text-blue-600 dark:group-hover/item:text-blue-400 transition truncate">
+                              {item.name}
                             </span>
-                          )}
+                            {item.soon && (
+                              <span class="px-1.5 py-0.5 rounded-md bg-amber-500/15 text-amber-700 dark:text-amber-300 text-[10px] font-bold uppercase tracking-wide shrink-0">
+                                Soon
+                              </span>
+                            )}
+                          </div>
+                          <div class="text-[11.5px] text-zinc-500 mt-0.5 truncate">{item.desc}</div>
                         </div>
-                        <div class="text-[11.5px] text-zinc-500 mt-0.5 truncate">{item.desc}</div>
-                      </div>
-                    </a>
-                  ))}
+                      </a>
+                    ))}
+                  </div>
                 </div>
               </div>
-            </div>
-          ))}
+            );
+          })}
 
           <a
             href="/guides"
