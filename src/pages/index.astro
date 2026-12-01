@@ -13,7 +13,7 @@ const homeSchema = {
   operatingSystem: 'All',
   offers: { '@type': 'Offer', price: '0', priceCurrency: 'USD' },
   description:
-    'Fast browser image converter, compressor, image merger (NID front-back A4), passport photo print sheet maker, visual cropper, privacy blur, EXIF remover, Bangla & English OCR, word counter, text compare, QR code generator & scanner, barcode generator, and full PDF suite on ImageLabKit.',
+    'Fast browser image converter, compressor, image merger (NID front-back A4), passport photo print sheet maker, visual cropper, privacy blur, EXIF remover, Bangla & English OCR, word counter, text compare, QR code generator & scanner, barcode generator, and full private PDF suite (unlock, AES-256 protect, permanent redaction, Bates numbering, merge, compress, sign) on ImageLabKit.',
 };
 
 interface ToolCard {
@@ -53,6 +53,38 @@ const rawPdfStudioTools: ToolCard[] = [
     keywords: 'reduce pdf size optimize kb mb compress',
   },
   {
+    href: '/unlock-pdf',
+    title: 'Unlock PDF',
+    desc: 'Remove PDF passwords & print locks locally.',
+    tag: 'New',
+    icon: 'lucide:unlock',
+    keywords: 'unlock remove password decrypt bank statement eaadhaar nid kyc pdf',
+  },
+  {
+    href: '/protect-pdf',
+    title: 'Protect PDF (AES-256)',
+    desc: 'Encrypt PDFs & control print/copy permissions.',
+    tag: 'New',
+    icon: 'lucide:lock',
+    keywords: 'protect encrypt password lock aes 256 secure permissions pdf',
+  },
+  {
+    href: '/redact-pdf',
+    title: 'Redact PDF Permanently',
+    desc: 'Scrub PII, text & metadata — unrecoverable.',
+    tag: 'New',
+    icon: 'lucide:eye-off',
+    keywords: 'redact censor blackout scrub pii ssn email legal hide text pdf',
+  },
+  {
+    href: '/bates-numbering-pdf',
+    title: 'Bates Numbering PDF',
+    desc: 'Batch legal Bates stamps, ZIP & CSV index.',
+    tag: 'New',
+    icon: 'lucide:hash',
+    keywords: 'bates numbering legal discovery stamp prefix exhibit csv batch pdf',
+  },
+  {
     href: '/image-to-pdf',
     title: 'Image to PDF',
     desc: 'Merge unlimited photos into clean A4.',
@@ -80,7 +112,7 @@ const rawPdfStudioTools: ToolCard[] = [
     href: '/add-page-numbers-pdf',
     title: 'Add Page Numbers',
     desc: 'Stamp clean vector numbers, skip cover & mirror.',
-    tag: 'New',
+    tag: 'Pages',
     icon: 'lucide:hash',
     keywords: 'number pdf pages thesis report assignment header footer',
   },
@@ -88,7 +120,7 @@ const rawPdfStudioTools: ToolCard[] = [
     href: '/pdf-to-text',
     title: 'PDF to Text',
     desc: 'Extract clean text from digital PDFs to .TXT & .MD.',
-    tag: 'New',
+    tag: 'Extract',
     icon: 'lucide:file-text',
     keywords: 'extract copy text from pdf txt markdown',
   },
@@ -149,7 +181,7 @@ const rawImageStudioTools: ToolCard[] = [
     desc: 'Live count, reading time, case & text cleaner.',
     tag: 'English & বাংলা',
     icon: 'lucide:file-text',
-    keywords: 'count words characters bangla seo limit uppercase lowercase',
+    keywords: 'count words characters bangla seo limit uppercase lowercase docx pdf',
   },
   {
     href: '/text-compare',
@@ -157,7 +189,7 @@ const rawImageStudioTools: ToolCard[] = [
     desc: 'Compare two drafts or code blocks side-by-side.',
     tag: 'New',
     icon: 'lucide:arrow-left-right',
-    keywords: 'diff checker compare text bangla code changes highlight',
+    keywords: 'diff checker compare text bangla code changes highlight docx pdf',
   },
   {
     href: '/watermark-image',
@@ -303,7 +335,7 @@ const filterTabs = [
 
 <Layout
   title="ImageLabKit — Free Online Image, PDF & Graphics Studio"
-  description="Convert HEIC, AVIF, JPG, PNG, WEBP, SVG to PNG, compress to target KB, merge NID front-back A4, make 300 DPI passport photo sheets, extract Bangla & English text (OCR), compare text, create & scan QR codes, and merge, compress, number or sign PDFs privately on ImageLabKit."
+  description="Convert HEIC, AVIF, JPG, PNG, WEBP, SVG, BMP & ICO, compress to target KB, merge NID front-back A4, make 300 DPI passport photo sheets, extract Bangla & English text (OCR), and unlock, AES-256 protect, permanently redact, Bates-number, merge, compress, or sign PDFs privately on ImageLabKit."
   schemas={[homeSchema]}
 >
   <!-- Hero & Primary Studio -->
@@ -334,7 +366,7 @@ const filterTabs = [
           id="tool-search-input"
           type="search"
           autocomplete="off"
-          placeholder="Search tools: merge pdf, nid, passport, 50kb, ocr, qr..."
+          placeholder="Search tools: unlock pdf, redact, bates, merge pdf, nid, 50kb, ocr, qr..."
           aria-label="Search tools"
           class="w-full pl-10 pr-9 py-2.5 rounded-2xl border border-zinc-200 dark:border-zinc-800 bg-zinc-50/70 dark:bg-zinc-900/70 text-xs sm:text-sm text-zinc-950 dark:text-zinc-100 placeholder:text-zinc-400 focus:outline-none focus:ring-2 focus:ring-blue-500/40 focus:border-blue-500 transition"
         />
@@ -408,7 +440,7 @@ const filterTabs = [
         No matching tools found
       </p>
       <p class="text-xs text-zinc-500">
-        Try searching with simpler keywords like "pdf", "compress", "passport", "nid", "ocr", or "qr".
+        Try searching with simpler keywords like "pdf", "unlock", "redact", "compress", "passport", "nid", "ocr", or "qr".
       </p>
       <button
         id="reset-search-btn"
@@ -640,7 +672,7 @@ const filterTabs = [
         <div>
           <h3 class="text-sm font-bold text-zinc-950">Instant Batch &amp; ZIP</h3>
           <p class="text-xs text-zinc-500 mt-1 leading-relaxed">
-            Process up to 100 barcodes, 25 PDFs, or 20 images at once with zero daily limits.
+            Process unlimited PDFs, images, or bulk barcodes at once with zero daily limits.
           </p>
         </div>
       </div>
