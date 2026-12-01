@@ -62,8 +62,12 @@ const rawNavMenus: { label: string; items: Omit<NavItem, 'soon'>[] }[] = [
   {
     label: 'PDF Tools',
     items: [
-      { name: 'Merge PDF', desc: 'Combine multiple PDFs losslessly', href: '/merge-pdf', icon: 'lucide:layers' },
+      { name: 'Merge PDF', desc: 'Combine unlimited PDFs losslessly', href: '/merge-pdf', icon: 'lucide:layers' },
       { name: 'Compress PDF', desc: 'Shrink scanned & photo PDFs', href: '/compress-pdf', icon: 'lucide:minimize-2' },
+      { name: 'Unlock PDF', desc: 'Remove PDF passwords & print locks locally', href: '/unlock-pdf', icon: 'lucide:unlock' },
+      { name: 'Protect PDF (AES-256)', desc: 'Encrypt PDFs & control print/copy permissions', href: '/protect-pdf', icon: 'lucide:lock' },
+      { name: 'Redact PDF Permanently', desc: 'Scrub PII & metadata — unrecoverable', href: '/redact-pdf', icon: 'lucide:eye-off' },
+      { name: 'Bates Numbering PDF', desc: 'Batch legal Bates stamping, ZIP & CSV index', href: '/bates-numbering-pdf', icon: 'lucide:hash' },
       { name: 'Image to PDF', desc: 'Merge unlimited photos into A4 PDF', href: '/image-to-pdf', icon: 'lucide:file-text' },
       { name: 'PDF to JPG', desc: 'Render PDF pages to HD images', href: '/pdf-to-jpg', icon: 'lucide:image' },
       { name: 'Split & Extract PDF', desc: 'Extract ranges or separate pages', href: '/split-pdf', icon: 'lucide:scissors' },
@@ -386,12 +390,17 @@ const navMenus: { label: string; items: NavItem[] }[] = rawNavMenus.map((menu) =
             <ul class="space-y-2 text-xs text-zinc-500">
               <li><a href="/merge-pdf" class="hover:text-zinc-950 dark:hover:text-white transition">Merge PDF</a></li>
               <li><a href="/compress-pdf" class="hover:text-zinc-950 dark:hover:text-white transition">Compress PDF</a></li>
+              <li><a href="/unlock-pdf" class="hover:text-zinc-950 dark:hover:text-white transition">Unlock PDF</a></li>
+              <li><a href="/protect-pdf" class="hover:text-zinc-950 dark:hover:text-white transition">Protect PDF (AES-256)</a></li>
+              <li><a href="/redact-pdf" class="hover:text-zinc-950 dark:hover:text-white transition">Redact PDF Permanently</a></li>
+              <li><a href="/bates-numbering-pdf" class="hover:text-zinc-950 dark:hover:text-white transition">Bates Numbering PDF</a></li>
               <li><a href="/image-to-pdf" class="hover:text-zinc-950 dark:hover:text-white transition">Image to PDF</a></li>
               <li><a href="/pdf-to-jpg" class="hover:text-zinc-950 dark:hover:text-white transition">PDF to JPG</a></li>
               <li><a href="/split-pdf" class="hover:text-zinc-950 dark:hover:text-white transition">Split &amp; Extract PDF</a></li>
               <li><a href="/add-page-numbers-pdf" class="hover:text-zinc-950 dark:hover:text-white transition">Add Page Numbers</a></li>
               <li><a href="/pdf-to-text" class="hover:text-zinc-950 dark:hover:text-white transition">PDF to Text</a></li>
               <li><a href="/sign-pdf" class="hover:text-zinc-950 dark:hover:text-white transition">Sign PDF</a></li>
+              <li><a href="/organize-pdf" class="hover:text-zinc-950 dark:hover:text-white transition">Organize &amp; Rotate PDF</a></li>
             </ul>
           </div>
 
