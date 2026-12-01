@@ -1,0 +1,148 @@
+---
+import { Icon } from 'astro-icon/components';
+import Layout from '../layouts/Layout.astro';
+import BatesNumberingTool from '../components/BatesNumberingTool';
+
+const siteBase = Astro.site?.toString().replace(/\/$/, '') ?? 'https://imagelabkit.com';
+const pageUrl = `${siteBase}/bates-numbering-pdf`;
+
+const title = 'Free Bates Numbering PDF Online — Batch & Offline | ImageLabKit';
+const description =
+  'Apply sequential Bates numbers (e.g., PLAINTIFF-000001) across multiple PDFs locally in your browser. Auto-rename files by Bates range, export a CSV production index, and keep legal discovery 100% private with zero uploads.';
+
+const faqs = [
+  {
+    q: 'Can I apply continuous Bates numbers across multiple PDF files in one batch?',
+    a: 'Yes. Upload as many PDFs as you need, arrange them in exact production order, and keep "Continue sequence seamlessly across all PDFs" enabled. If File 1 ends at PLAINTIFF-000014, File 2 automatically starts at PLAINTIFF-000015.',
+  },
+  {
+    q: 'Does ImageLabKit rename output files with their Bates number range?',
+    a: 'Yes. Enable "Auto-rename output PDFs with Bates range" and each file in your downloaded ZIP is automatically named with its exact start and end Bates stamp (for example, PLAINTIFF-000001_to_PLAINTIFF-000014_contract.pdf). You can also download a ready-made CSV production index in one click.',
+  },
+  {
+    q: 'Does Bates stamping lower PDF quality or rasterize text?',
+    a: 'Never. Bates numbers and optional confidentiality labels are embedded losslessly as crisp vector text layers via pdf-lib, preserving full text searchability, hyperlinks, and print sharpness.',
+  },
+  {
+    q: 'Is it safe to Bates-stamp confidential discovery files and medical records here?',
+    a: 'Yes. Everything executes 100% locally inside your browser tab with zero server uploads, zero cloud retention, and no account required—making it a free, private alternative to Adobe Acrobat Pro for solo attorneys and paralegals.',
+  },
+];
+
+const softwareSchema = {
+  '@context': 'https://schema.org',
+  '@type': 'WebApplication',
+  name: 'ImageLabKit Free Batch Legal Bates Numbering Tool',
+  url: pageUrl,
+  applicationCategory: 'BusinessApplication',
+  operatingSystem: 'All (Web Browser)',
+  browserRequirements: 'Requires HTML5 and JavaScript',
+  featureList: [
+    'Continuous sequential Bates numbering across multiple PDFs',
+    'Customizable prefix, starting number, 4 to 8 digit zero-padding, and suffix',
+    'Optional secondary confidentiality or exhibit stamp in opposite corner',
+    'Auto-rename exported PDFs by Bates number range inside a ZIP archive',
+    'One-click CSV Bates production index export',
+    '100% local offline-capable processing with zero uploads',
+  ],
+  offers: { '@type': 'Offer', price: '0', priceCurrency: 'USD' },
+  description,
+};
+
+const breadcrumbSchema = {
+  '@context': 'https://schema.org',
+  '@type': 'BreadcrumbList',
+  itemListElement: [
+    { '@type': 'ListItem', position: 1, name: 'Home', item: siteBase },
+    { '@type': 'ListItem', position: 2, name: 'Bates Numbering PDF', item: pageUrl },
+  ],
+};
+---
+
+<Layout
+  title={title}
+  description={description}
+  schemas={[softwareSchema, breadcrumbSchema]}
+>
+  <article class="max-w-6xl mx-auto px-4 sm:px-6 pt-7 sm:pt-11 pb-12">
+    <nav aria-label="Breadcrumb" class="text-xs text-zinc-500 mb-6 flex items-center gap-1.5">
+      <a href="/" class="hover:text-zinc-950 dark:hover:text-white transition">Home</a>
+      <span class="opacity-40">/</span>
+      <span class="text-zinc-700 font-medium">Bates Numbering PDF</span>
+    </nav>
+
+    <header class="text-center max-w-2xl mx-auto mb-9 animate-fade-up">
+      <h1 class="text-3xl sm:text-5xl font-extrabold tracking-tight text-zinc-950 leading-[1.1]">
+        Batch Legal Bates Numbering
+      </h1>
+      <p class="text-zinc-500 mt-3 text-sm sm:text-base font-medium">
+        Stamp sequential Bates numbers across discovery PDFs locally — auto-rename files, export a CSV index, and upload 0 bytes.
+      </p>
+    </header>
+
+    <BatesNumberingTool client:only="react">
+      <div
+        slot="fallback"
+        class="studio-card rounded-3xl min-h-[420px] flex flex-col items-center justify-center gap-3 p-8 text-center"
+      >
+        <div class="w-8 h-8 rounded-full border-2 border-blue-600 border-t-transparent animate-spin"></div>
+        <p class="text-xs font-semibold text-zinc-500">Loading Bates Numbering Studio...</p>
+      </div>
+    </BatesNumberingTool>
+
+    <div class="max-w-4xl mx-auto mt-16 space-y-10">
+      <section class="grid sm:grid-cols-3 gap-4">
+        <div class="studio-card rounded-2xl p-5">
+          <h2 class="font-bold text-zinc-950 text-sm">Multi-File Continuous Sequence</h2>
+          <p class="text-xs text-zinc-500 mt-1.5 leading-relaxed">
+            Queue an entire document production, reorder files, and stamp uninterrupted sequential Bates codes across every page.
+          </p>
+        </div>
+        <div class="studio-card rounded-2xl p-5">
+          <h2 class="font-bold text-zinc-950 text-sm">Auto Bates Filenames &amp; CSV Log</h2>
+          <p class="text-xs text-zinc-500 mt-1.5 leading-relaxed">
+            Automatically label exported PDFs with their exact Bates start-to-end range and download a ready-to-file CSV production log.
+          </p>
+        </div>
+        <div class="studio-card rounded-2xl p-5">
+          <h2 class="font-bold text-zinc-950 text-sm">Privilege-Safe Local Execution</h2>
+          <p class="text-xs text-zinc-500 mt-1.5 leading-relaxed">
+            Zero cloud uploads and crisp vector output—an unlimited free alternative to Adobe Acrobat Pro for law firms and paralegals.
+          </p>
+        </div>
+      </section>
+
+      <section>
+        <h2 class="text-lg font-bold text-zinc-950 mb-4">Questions</h2>
+        <div class="divide-y divide-zinc-200/80 studio-card rounded-3xl overflow-hidden">
+          {faqs.map((faq) => (
+            <details class="group px-6 py-4">
+              <summary class="flex items-center justify-between gap-4 font-semibold text-sm text-zinc-900 cursor-pointer list-none">
+                <span>{faq.q}</span>
+                <Icon
+                  name="lucide:chevron-down"
+                  class="w-4 h-4 text-zinc-400 shrink-0 group-open:rotate-180 transition-transform duration-200"
+                  aria-hidden="true"
+                />
+              </summary>
+              <p class="text-xs sm:text-[13.5px] text-zinc-500 mt-2.5 leading-relaxed pr-6">
+                {faq.a}
+              </p>
+            </details>
+          ))}
+        </div>
+      </section>
+
+      <nav aria-label="Related Legal PDF Tools" class="pt-4">
+        <h2 class="text-sm font-bold text-zinc-900 mb-3">Related legal &amp; PDF tools</h2>
+        <div class="flex flex-wrap gap-2">
+          <a href="/redact-pdf" class="px-3.5 py-2 rounded-xl bg-white border border-zinc-200/90 text-xs font-semibold text-zinc-600 hover:text-zinc-950 transition">Redact PDF Permanently</a>
+          <a href="/add-page-numbers-pdf" class="px-3.5 py-2 rounded-xl bg-white border border-zinc-200/90 text-xs font-semibold text-zinc-600 hover:text-zinc-950 transition">Add Page Numbers</a>
+          <a href="/sign-pdf" class="px-3.5 py-2 rounded-xl bg-white border border-zinc-200/90 text-xs font-semibold text-zinc-600 hover:text-zinc-950 transition">Sign PDF</a>
+          <a href="/merge-pdf" class="px-3.5 py-2 rounded-xl bg-white border border-zinc-200/90 text-xs font-semibold text-zinc-600 hover:text-zinc-950 transition">Merge PDF</a>
+          <a href="/organize-pdf" class="px-3.5 py-2 rounded-xl bg-white border border-zinc-200/90 text-xs font-semibold text-zinc-600 hover:text-zinc-950 transition">Organize &amp; Watermark PDF</a>
+        </div>
+      </nav>
+    </div>
+  </article>
+</Layout>
