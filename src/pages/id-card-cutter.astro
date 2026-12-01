@@ -1,0 +1,147 @@
+---
+import { Icon } from 'astro-icon/components';
+import Layout from '../layouts/Layout.astro';
+import IdCardCutterTool from '../components/IdCardCutterTool';
+
+const siteBase = Astro.site?.toString().replace(/\/$/, '') ?? 'https://imagelabkit.com';
+const pageUrl = `${siteBase}/id-card-cutter`;
+
+const title = 'CR80 PVC ID Card Auto-Cutter Free (NID, e-Aadhaar, Voter ID PDF) | ImageLabKit';
+const description =
+  'Unlock and crop BD NID, India e-Aadhaar, e-EPIC Voter ID, and PAN PDFs into exact ISO CR80 PVC card dimensions (85.6×54 mm, 300 DPI) locally in your browser. Export A4 print PDFs, 4×6 sheets, or PVC PNGs with zero uploads.';
+
+const faqs = [
+  {
+    q: 'Can I directly upload a password-protected e-Aadhaar or NID PDF?',
+    a: 'Yes. Drop your locked PDF directly into the cutter—an offline password prompt appears right inside your browser so you can unlock and crop your card without ever sending the PDF or password to any server.',
+  },
+  {
+    q: 'What are the exact output dimensions for PVC card tray printing?',
+    a: 'Every card is exported at official ISO/IEC 7810 ID-1 (CR80) dimensions: 85.6 × 54 mm, rendered at crisp 300 DPI (1011 × 638 pixels) for PVC tray PNGs and exact millimeter coordinates on A4 and 4×6 print sheets.',
+  },
+  {
+    q: 'How do I make sure the A4 PDF prints at true 85.6 × 54 mm size?',
+    a: 'Download the A4 Print Sheet (PDF) and select "Actual Size" or "Scale: 100%" (turn off "Fit to Page") in your printer dialog. The front and back cards will print at exact physical ID card size with dashed cutting guides.',
+  },
+  {
+    q: 'What if the front and back of my ID are on two separate PDF pages?',
+    a: 'Use the page arrows above the document preview to switch to Page 2 and click "Move Back Box to Page 2". ImageLabKit will automatically crop Front from Page 1 and Back from Page 2 into a single print sheet or ZIP.',
+  },
+];
+
+const softwareSchema = {
+  '@context': 'https://schema.org',
+  '@type': 'WebApplication',
+  name: 'ImageLabKit CR80 PVC ID Card Auto-Cutter',
+  url: pageUrl,
+  applicationCategory: 'UtilitiesApplication',
+  operatingSystem: 'All (Web Browser)',
+  browserRequirements: 'Requires HTML5 Canvas and JavaScript',
+  featureList: [
+    'Unlock password-protected e-Aadhaar, NID, and Voter ID PDFs locally',
+    'Interactive Front & Back crop boxes locked to exact ISO CR80 (85.6 × 54 mm) ratio',
+    '300 DPI (1011 × 638 px) PVC card PNG ZIP export',
+    'Exact millimeter A4 PDF and 4×6 inch photo lab print sheets with cut guides',
+    '100% private zero-upload execution in browser memory',
+  ],
+  offers: { '@type': 'Offer', price: '0', priceCurrency: 'USD' },
+  description,
+};
+
+const breadcrumbSchema = {
+  '@context': 'https://schema.org',
+  '@type': 'BreadcrumbList',
+  itemListElement: [
+    { '@type': 'ListItem', position: 1, name: 'Home', item: siteBase },
+    { '@type': 'ListItem', position: 2, name: 'CR80 PVC ID Card Cutter', item: pageUrl },
+  ],
+};
+---
+
+<Layout
+  title={title}
+  description={description}
+  schemas={[softwareSchema, breadcrumbSchema]}
+>
+  <article class="max-w-6xl mx-auto px-4 sm:px-6 pt-7 sm:pt-11 pb-12">
+    <nav aria-label="Breadcrumb" class="text-xs text-zinc-500 mb-6 flex items-center gap-1.5">
+      <a href="/" class="hover:text-zinc-950 dark:hover:text-white transition">Home</a>
+      <span class="opacity-40">/</span>
+      <span class="text-zinc-700 font-medium">CR80 PVC ID Card Cutter</span>
+    </nav>
+
+    <header class="text-center max-w-2xl mx-auto mb-9 animate-fade-up">
+      <h1 class="text-3xl sm:text-5xl font-extrabold tracking-tight text-zinc-950 leading-[1.1]">
+        CR80 PVC ID Card Cutter
+      </h1>
+      <p class="text-zinc-500 mt-3 text-sm sm:text-base font-medium">
+        Unlock &amp; cut NID, e-Aadhaar, Voter ID, or PAN PDFs into exact 85.6×54 mm (300 DPI) PVC cutouts &amp; A4 print sheets — 0 bytes uploaded.
+      </p>
+    </header>
+
+    <IdCardCutterTool client:only="react">
+      <div
+        slot="fallback"
+        class="studio-card rounded-3xl min-h-[420px] flex flex-col items-center justify-center gap-3 p-8 text-center"
+      >
+        <div class="w-8 h-8 rounded-full border-2 border-blue-600 border-t-transparent animate-spin"></div>
+        <p class="text-xs font-semibold text-zinc-500">Loading CR80 PVC ID Cutter...</p>
+      </div>
+    </IdCardCutterTool>
+
+    <div class="max-w-4xl mx-auto mt-16 space-y-10">
+      <section class="grid sm:grid-cols-3 gap-4">
+        <div class="studio-card rounded-2xl p-5">
+          <h2 class="font-bold text-zinc-950 text-sm">Built-In Local PDF Unlock</h2>
+          <p class="text-xs text-zinc-500 mt-1.5 leading-relaxed">
+            Open password-protected e-Aadhaar and government ID PDFs straight in your browser without exposing passwords to remote servers.
+          </p>
+        </div>
+        <div class="studio-card rounded-2xl p-5">
+          <h2 class="font-bold text-zinc-950 text-sm">Exact 85.6 × 54 mm (300 DPI)</h2>
+          <p class="text-xs text-zinc-500 mt-1.5 leading-relaxed">
+            Exports crisp 1011×638 px Front &amp; Back PNGs for PVC trays plus 100%-scale A4 PDF and 4×6 photo sheets with cut guides.
+          </p>
+        </div>
+        <div class="studio-card rounded-2xl p-5">
+          <h2 class="font-bold text-zinc-950 text-sm">1-Page &amp; 2-Page PDF Ready</h2>
+          <p class="text-xs text-zinc-500 mt-1.5 leading-relaxed">
+            Works on single-page downloads (e-Aadhaar, NID), two-page scans, and smartphone photos including iPhone HEIC.
+          </p>
+        </div>
+      </section>
+
+      <section>
+        <h2 class="text-lg font-bold text-zinc-950 mb-4">Questions</h2>
+        <div class="divide-y divide-zinc-200/80 studio-card rounded-3xl overflow-hidden">
+          {faqs.map((faq) => (
+            <details class="group px-6 py-4">
+              <summary class="flex items-center justify-between gap-4 font-semibold text-sm text-zinc-900 cursor-pointer list-none">
+                <span>{faq.q}</span>
+                <Icon
+                  name="lucide:chevron-down"
+                  class="w-4 h-4 text-zinc-400 shrink-0 group-open:rotate-180 transition-transform duration-200"
+                  aria-hidden="true"
+                />
+              </summary>
+              <p class="text-xs sm:text-[13.5px] text-zinc-500 mt-2.5 leading-relaxed pr-6">
+                {faq.a}
+              </p>
+            </details>
+          ))}
+        </div>
+      </section>
+
+      <nav aria-label="Related ID Tools" class="pt-4">
+        <h2 class="text-sm font-bold text-zinc-900 mb-3">Related ID &amp; print tools</h2>
+        <div class="flex flex-wrap gap-2">
+          <a href="/exam-photo-validator" class="px-3.5 py-2 rounded-xl bg-white border border-zinc-200/90 text-xs font-semibold text-zinc-600 hover:text-zinc-950 transition">Exam &amp; Visa Photo Validator</a>
+          <a href="/merge-images" class="px-3.5 py-2 rounded-xl bg-white border border-zinc-200/90 text-xs font-semibold text-zinc-600 hover:text-zinc-950 transition">Merge Images (NID A4)</a>
+          <a href="/passport-photo-sheet" class="px-3.5 py-2 rounded-xl bg-white border border-zinc-200/90 text-xs font-semibold text-zinc-600 hover:text-zinc-950 transition">Passport Photo Print Sheet</a>
+          <a href="/unlock-pdf" class="px-3.5 py-2 rounded-xl bg-white border border-zinc-200/90 text-xs font-semibold text-zinc-600 hover:text-zinc-950 transition">Unlock PDF Password</a>
+          <a href="/redact-pdf" class="px-3.5 py-2 rounded-xl bg-white border border-zinc-200/90 text-xs font-semibold text-zinc-600 hover:text-zinc-950 transition">Redact PDF Permanently</a>
+        </div>
+      </nav>
+    </div>
+  </article>
+</Layout>
