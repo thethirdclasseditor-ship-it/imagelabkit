@@ -68,6 +68,8 @@ const rawNavMenus: { label: string; items: Omit<NavItem, 'soon'>[] }[] = [
       { name: 'Protect PDF (AES-256)', desc: 'Encrypt PDFs & control print/copy permissions', href: '/protect-pdf', icon: 'lucide:lock' },
       { name: 'Redact PDF Permanently', desc: 'Scrub PII & metadata — unrecoverable', href: '/redact-pdf', icon: 'lucide:eye-off' },
       { name: 'Bates Numbering PDF', desc: 'Batch legal Bates stamping, ZIP & CSV index', href: '/bates-numbering-pdf', icon: 'lucide:hash' },
+      { name: '4×6 Shipping Label Cropper', desc: 'Meesho, Flipkart, Amazon 4×6 & SKU sort', href: '/shipping-label-cropper', icon: 'lucide:package' },
+      { name: 'CR80 PVC ID Card Cutter', desc: 'NID, e-Aadhaar & Voter ID 85.6×54 mm', href: '/id-card-cutter', icon: 'lucide:credit-card' },
       { name: 'Image to PDF', desc: 'Merge unlimited photos into A4 PDF', href: '/image-to-pdf', icon: 'lucide:file-text' },
       { name: 'PDF to JPG', desc: 'Render PDF pages to HD images', href: '/pdf-to-jpg', icon: 'lucide:image' },
       { name: 'Split & Extract PDF', desc: 'Extract ranges or separate pages', href: '/split-pdf', icon: 'lucide:scissors' },
@@ -80,6 +82,7 @@ const rawNavMenus: { label: string; items: Omit<NavItem, 'soon'>[] }[] = [
   {
     label: 'Image & Text',
     items: [
+      { name: 'Exam & Visa Photo Validator', desc: 'Teletalk, UPSC, NEET & DS-160 auto-fix', href: '/exam-photo-validator', icon: 'lucide:user-check' },
       { name: 'Image to Text (OCR)', desc: 'Extract English & বাংলা text', href: '/image-to-text', icon: 'lucide:scan-text' },
       { name: 'Merge Images (NID A4)', desc: 'Side-by-side, vertical & ID front-back', href: '/merge-images', icon: 'lucide:image-plus' },
       { name: 'Passport Photo Sheet', desc: '300 DPI A4 & 4×6 printable sheets', href: '/passport-photo-sheet', icon: 'lucide:printer' },
@@ -120,6 +123,7 @@ const rawNavMenus: { label: string; items: Omit<NavItem, 'soon'>[] }[] = [
   {
     label: 'Presets',
     items: [
+      { name: 'Exam & Visa Validator', desc: 'Teletalk, UPSC, NEET, DS-160 & Schengen', href: '/exam-photo-validator', icon: 'lucide:user-check' },
       { name: '300×300 Photo', desc: 'Portrait crop under 100KB', href: '/resize-photo-300x300', icon: 'lucide:user' },
       { name: '300×80 Signature', desc: 'Clean padding under 60KB', href: '/resize-signature-300x80', icon: 'lucide:pen-tool' },
       { name: 'Passport Print Sheet', desc: '4×6 & A4 sheet at 300 DPI', href: '/passport-photo-sheet', icon: 'lucide:printer' },
@@ -394,6 +398,8 @@ const navMenus: { label: string; items: NavItem[] }[] = rawNavMenus.map((menu) =
               <li><a href="/protect-pdf" class="hover:text-zinc-950 dark:hover:text-white transition">Protect PDF (AES-256)</a></li>
               <li><a href="/redact-pdf" class="hover:text-zinc-950 dark:hover:text-white transition">Redact PDF Permanently</a></li>
               <li><a href="/bates-numbering-pdf" class="hover:text-zinc-950 dark:hover:text-white transition">Bates Numbering PDF</a></li>
+              <li><a href="/shipping-label-cropper" class="hover:text-zinc-950 dark:hover:text-white transition">4×6 Shipping Label Cropper</a></li>
+              <li><a href="/id-card-cutter" class="hover:text-zinc-950 dark:hover:text-white transition">CR80 PVC ID Card Cutter</a></li>
               <li><a href="/image-to-pdf" class="hover:text-zinc-950 dark:hover:text-white transition">Image to PDF</a></li>
               <li><a href="/pdf-to-jpg" class="hover:text-zinc-950 dark:hover:text-white transition">PDF to JPG</a></li>
               <li><a href="/split-pdf" class="hover:text-zinc-950 dark:hover:text-white transition">Split &amp; Extract PDF</a></li>
@@ -407,6 +413,7 @@ const navMenus: { label: string; items: NavItem[] }[] = rawNavMenus.map((menu) =
           <div>
             <p class="font-semibold text-zinc-900 text-xs mb-3">Image &amp; Text Studio</p>
             <ul class="space-y-2 text-xs text-zinc-500">
+              <li><a href="/exam-photo-validator" class="hover:text-zinc-950 dark:hover:text-white transition">Exam &amp; Visa Photo Validator</a></li>
               <li><a href="/image-to-text" class="hover:text-zinc-950 dark:hover:text-white transition">Image to Text (OCR)</a></li>
               <li><a href="/merge-images" class="hover:text-zinc-950 dark:hover:text-white transition">Merge Images (NID A4)</a></li>
               <li><a href="/passport-photo-sheet" class="hover:text-zinc-950 dark:hover:text-white transition">Passport Photo Sheet</a></li>
