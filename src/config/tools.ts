@@ -14,6 +14,10 @@ export const TOOL_STATUS: Record<string, ToolStatus> = {
   '/image-to-pdf': 'live',
   '/pdf-to-jpg': 'live',
   '/split-pdf': 'live',
+  '/unlock-pdf': 'live',
+  '/protect-pdf': 'live',
+  '/redact-pdf': 'live',
+  '/bates-numbering-pdf': 'live',
   '/add-page-numbers-pdf': 'live',
   '/pdf-to-text': 'live',
   '/sign-pdf': 'live',
@@ -44,9 +48,9 @@ export const TOOL_STATUS: Record<string, ToolStatus> = {
 /** Optional slim site-wide announcement banner (set enabled: true to display) */
 export const SITE_BANNER = {
   enabled: false,
-  text: 'New: QR Code Reader & Verified Static QR Generator are now live.',
-  href: '/qr-code-reader',
-  ctaLabel: 'Try QR Reader',
+  text: 'New: Zero-Upload PDF Unlock, AES-256 Protect, Permanent Redact & Bates Numbering are live.',
+  href: '/unlock-pdf',
+  ctaLabel: 'Try Unlock PDF',
 };
 
 export function getToolStatus(href: string): ToolStatus {
