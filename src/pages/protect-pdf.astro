@@ -1,0 +1,147 @@
+---
+import { Icon } from 'astro-icon/components';
+import Layout from '../layouts/Layout.astro';
+import UnlockProtectPdfTool from '../components/UnlockProtectPdfTool';
+
+const siteBase = Astro.site?.toString().replace(/\/$/, '') ?? 'https://imagelabkit.com';
+const pageUrl = `${siteBase}/protect-pdf`;
+
+const title = 'Protect PDF with Password Free Online (AES-256 · Zero Uploads) | ImageLabKit';
+const description =
+  'Encrypt and password-protect PDF documents with military-grade AES-256 locally inside your browser using QPDF WebAssembly. Restrict printing, copying, or editing with 0 bytes uploaded.';
+
+const faqs = [
+  {
+    q: 'What encryption standard does ImageLabKit use to protect PDFs?',
+    a: 'ImageLabKit uses official QPDF WebAssembly to apply strong 256-bit AES (R=6) PDF encryption—the modern standard supported by Adobe Acrobat, Chrome, Safari, Edge, and Preview.',
+  },
+  {
+    q: 'Are my PDF files or passwords ever sent to a server?',
+    a: 'Never. Encryption executes 100% locally inside your browser tab RAM. Neither your document nor your password ever leaves your device.',
+  },
+  {
+    q: 'Can I disable printing, text copying, or editing on a protected PDF?',
+    a: 'Yes. Under Document Permissions you can restrict printing (High-Res, Low-Res, or Disabled), lock editing or limit users to form filling only, and disable text extraction or annotations.',
+  },
+  {
+    q: 'Can I password-protect multiple PDFs at the same time?',
+    a: 'Yes. Drop unlimited PDFs into the queue, set your AES-256 password and permissions once, and download all encrypted PDFs neatly packaged in a single ZIP archive.',
+  },
+];
+
+const softwareSchema = {
+  '@context': 'https://schema.org',
+  '@type': 'WebApplication',
+  name: 'ImageLabKit Free AES-256 PDF Password Protector',
+  url: pageUrl,
+  applicationCategory: 'UtilitiesApplication',
+  operatingSystem: 'All (Web Browser)',
+  browserRequirements: 'Requires HTML5, JavaScript, and WebAssembly',
+  featureList: [
+    'AES-256 (256-bit) PDF password encryption locally in the browser',
+    'Granular printing, editing, text copying, and form/annotation permissions',
+    'Optional separate owner password for locked permissions',
+    'Unlimited batch PDF encryption with ZIP export',
+    '100% local QPDF WebAssembly processing with zero uploads',
+  ],
+  offers: { '@type': 'Offer', price: '0', priceCurrency: 'USD' },
+  description,
+};
+
+const breadcrumbSchema = {
+  '@context': 'https://schema.org',
+  '@type': 'BreadcrumbList',
+  itemListElement: [
+    { '@type': 'ListItem', position: 1, name: 'Home', item: siteBase },
+    { '@type': 'ListItem', position: 2, name: 'Protect PDF (AES-256)', item: pageUrl },
+  ],
+};
+---
+
+<Layout
+  title={title}
+  description={description}
+  schemas={[softwareSchema, breadcrumbSchema]}
+>
+  <article class="max-w-6xl mx-auto px-4 sm:px-6 pt-7 sm:pt-11 pb-12">
+    <nav aria-label="Breadcrumb" class="text-xs text-zinc-500 mb-6 flex items-center gap-1.5">
+      <a href="/" class="hover:text-zinc-950 dark:hover:text-white transition">Home</a>
+      <span class="opacity-40">/</span>
+      <span class="text-zinc-700 font-medium">Protect PDF (AES-256)</span>
+    </nav>
+
+    <header class="text-center max-w-2xl mx-auto mb-9 animate-fade-up">
+      <h1 class="text-3xl sm:text-5xl font-extrabold tracking-tight text-zinc-950 leading-[1.1]">
+        Protect PDF with Password
+      </h1>
+      <p class="text-zinc-500 mt-3 text-sm sm:text-base font-medium">
+        Lock contracts, payslips, and confidential PDFs with AES-256 encryption &amp; print/copy controls locally — 0 bytes uploaded.
+      </p>
+    </header>
+
+    <UnlockProtectPdfTool client:only="react" initialMode="protect">
+      <div
+        slot="fallback"
+        class="studio-card rounded-3xl min-h-[420px] flex flex-col items-center justify-center gap-3 p-8 text-center"
+      >
+        <div class="w-8 h-8 rounded-full border-2 border-blue-600 border-t-transparent animate-spin"></div>
+        <p class="text-xs font-semibold text-zinc-500">Loading Local AES-256 QPDF Engine...</p>
+      </div>
+    </UnlockProtectPdfTool>
+
+    <div class="max-w-4xl mx-auto mt-16 space-y-10">
+      <section class="grid sm:grid-cols-3 gap-4">
+        <div class="studio-card rounded-2xl p-5">
+          <h2 class="font-bold text-zinc-950 text-sm">True 256-Bit AES Encryption</h2>
+          <p class="text-xs text-zinc-500 mt-1.5 leading-relaxed">
+            Powered by local QPDF WebAssembly—applies industry-standard AES-256 security while keeping every page 100% lossless.
+          </p>
+        </div>
+        <div class="studio-card rounded-2xl p-5">
+          <h2 class="font-bold text-zinc-950 text-sm">Print, Edit &amp; Copy Controls</h2>
+          <p class="text-xs text-zinc-500 mt-1.5 leading-relaxed">
+            Block unauthorized printing, prevent text copying, or restrict recipients to filling out form fields only.
+          </p>
+        </div>
+        <div class="studio-card rounded-2xl p-5">
+          <h2 class="font-bold text-zinc-950 text-sm">Zero-Knowledge Browser Privacy</h2>
+          <p class="text-xs text-zinc-500 mt-1.5 leading-relaxed">
+            Passwords and private PDFs never touch any server—unlimited batch protection with zero account walls.
+          </p>
+        </div>
+      </section>
+
+      <section>
+        <h2 class="text-lg font-bold text-zinc-950 mb-4">Questions</h2>
+        <div class="divide-y divide-zinc-200/80 studio-card rounded-3xl overflow-hidden">
+          {faqs.map((faq) => (
+            <details class="group px-6 py-4">
+              <summary class="flex items-center justify-between gap-4 font-semibold text-sm text-zinc-900 cursor-pointer list-none">
+                <span>{faq.q}</span>
+                <Icon
+                  name="lucide:chevron-down"
+                  class="w-4 h-4 text-zinc-400 shrink-0 group-open:rotate-180 transition-transform duration-200"
+                  aria-hidden="true"
+                />
+              </summary>
+              <p class="text-xs sm:text-[13.5px] text-zinc-500 mt-2.5 leading-relaxed pr-6">
+                {faq.a}
+              </p>
+            </details>
+          ))}
+        </div>
+      </section>
+
+      <nav aria-label="Related PDF Security Tools" class="pt-4">
+        <h2 class="text-sm font-bold text-zinc-900 mb-3">Related PDF security tools</h2>
+        <div class="flex flex-wrap gap-2">
+          <a href="/unlock-pdf" class="px-3.5 py-2 rounded-xl bg-white border border-zinc-200/90 text-xs font-semibold text-zinc-600 hover:text-zinc-950 transition">Unlock PDF Password</a>
+          <a href="/redact-pdf" class="px-3.5 py-2 rounded-xl bg-white border border-zinc-200/90 text-xs font-semibold text-zinc-600 hover:text-zinc-950 transition">Redact PDF Permanently</a>
+          <a href="/bates-numbering-pdf" class="px-3.5 py-2 rounded-xl bg-white border border-zinc-200/90 text-xs font-semibold text-zinc-600 hover:text-zinc-950 transition">Bates Numbering PDF</a>
+          <a href="/sign-pdf" class="px-3.5 py-2 rounded-xl bg-white border border-zinc-200/90 text-xs font-semibold text-zinc-600 hover:text-zinc-950 transition">Sign PDF</a>
+          <a href="/merge-pdf" class="px-3.5 py-2 rounded-xl bg-white border border-zinc-200/90 text-xs font-semibold text-zinc-600 hover:text-zinc-950 transition">Merge PDF</a>
+        </div>
+      </nav>
+    </div>
+  </article>
+</Layout>
