@@ -13,7 +13,7 @@ const homeSchema = {
   operatingSystem: 'All',
   offers: { '@type': 'Offer', price: '0', priceCurrency: 'USD' },
   description:
-    'Fast browser image converter, compressor, exam & visa photo compliance validator (Teletalk, UPSC, NEET, DS-160), CR80 PVC ID card cutter (NID, e-Aadhaar), 4×6 thermal shipping label cropper & SKU sorter, image merger (NID front-back A4), passport photo print sheet maker, visual cropper, privacy blur, EXIF remover, Bangla & English OCR, QR code generator & scanner, barcode generator, and full private PDF suite (unlock, AES-256 protect, permanent redaction, Bates numbering, merge, compress, sign) on ImageLabKit.',
+    'Fast browser image converter, compressor, local AI background remover, exam & visa photo compliance validator (Teletalk, UPSC, NEET, DS-160), CR80 PVC ID card cutter (NID, e-Aadhaar), 4×6 thermal shipping label cropper & SKU sorter, image merger (NID front-back A4), passport photo print sheet maker, visual cropper, privacy blur, EXIF remover, Bangla & English OCR, QR code generator & scanner, barcode generator, and full private PDF suite (unlock, AES-256 protect, permanent redaction, Bates numbering, merge, compress, sign) on ImageLabKit.',
 };
 
 interface ToolCard {
@@ -27,9 +27,9 @@ interface ToolCard {
 }
 
 const popularTools = [
+  { href: '/remove-background', title: 'BG Remover', sub: 'Free Local AI', icon: 'lucide:sparkles' },
   { href: '/merge-pdf', title: 'Merge PDF', sub: 'Combine PDFs', icon: 'lucide:layers' },
   { href: '/compress-pdf', title: 'Compress PDF', sub: 'Shrink PDF size', icon: 'lucide:minimize-2' },
-  { href: '/image-to-pdf', title: 'Image to PDF', sub: 'Photos to A4 PDF', icon: 'lucide:file-text' },
   { href: '/image-to-text', title: 'Image to Text', sub: 'English & বাংলা OCR', icon: 'lucide:scan-text' },
   { href: '/compress-image-to-50kb', title: 'Compress 50KB', sub: 'Portal upload limit', icon: 'lucide:gauge' },
   { href: '/qr-code-generator', title: 'QR Generator', sub: 'Static SVG / PNG', icon: 'lucide:qr-code' },
@@ -160,6 +160,14 @@ const rawPdfStudioTools: ToolCard[] = [
 
 const rawImageStudioTools: ToolCard[] = [
   {
+    href: '/remove-background',
+    title: 'AI Background Remover',
+    desc: 'Full-res transparent PNG & studio backdrops locally.',
+    tag: 'New',
+    icon: 'lucide:sparkles',
+    keywords: 'bg remove background eraser transparent png cutout remove.bg alternative white backdrop passport blur ai webgpu',
+  },
+  {
     href: '/exam-photo-validator',
     title: 'Exam & Visa Photo Validator',
     desc: 'Teletalk, UPSC, NEET & DS-160 compliance auto-fix.',
@@ -238,14 +246,6 @@ const rawImageStudioTools: ToolCard[] = [
     tag: 'Privacy',
     icon: 'lucide:shield-check',
     keywords: 'remove location gps camera info metadata exif',
-  },
-  {
-    href: '/remove-background',
-    title: 'AI Background Remover',
-    desc: 'Instant studio-grade transparent cutouts.',
-    tag: 'Coming Soon',
-    icon: 'lucide:sparkles',
-    keywords: 'bg remove transparent cutout background',
   },
   {
     href: '/photo-enhancer',
@@ -359,7 +359,7 @@ const filterTabs = [
 
 <Layout
   title="ImageLabKit — Free Online Image, PDF & Graphics Studio"
-  description="Convert HEIC, AVIF, JPG, PNG, WEBP, SVG, BMP & ICO, validate Teletalk, UPSC, NEET & DS-160 exam/visa photos, cut CR80 PVC NID/e-Aadhaar cards, crop 4×6 Meesho/Flipkart/Amazon shipping labels, extract Bangla & English OCR, and unlock, AES-256 protect, permanently redact, Bates-number, merge, compress, or sign PDFs privately on ImageLabKit."
+  description="Remove image backgrounds at full resolution with local browser AI, convert HEIC, AVIF, JPG, PNG, WEBP, SVG, BMP & ICO, validate Teletalk, UPSC, NEET & DS-160 exam/visa photos, cut CR80 PVC NID/e-Aadhaar cards, crop 4×6 Meesho/Flipkart/Amazon shipping labels, extract Bangla & English OCR, and unlock, AES-256 protect, permanently redact, Bates-number, merge, compress, or sign PDFs privately on ImageLabKit."
   schemas={[homeSchema]}
 >
   <!-- Hero & Primary Studio -->
@@ -369,7 +369,7 @@ const filterTabs = [
         Image &amp; PDF Studio.
       </h1>
       <p class="text-zinc-500 mt-3 text-sm sm:text-base font-medium">
-        Convert, compress, design graphics &amp; edit PDFs on ImageLabKit — free, instant, and private.
+        Convert, remove backgrounds, design graphics &amp; edit PDFs on ImageLabKit — free, instant, and private.
       </p>
     </div>
 
@@ -390,7 +390,7 @@ const filterTabs = [
           id="tool-search-input"
           type="search"
           autocomplete="off"
-          placeholder="Search tools: unlock pdf, redact, bates, teletalk, pvc nid, 4x6 label, 50kb, ocr..."
+          placeholder="Search tools: remove bg, unlock pdf, redact, bates, teletalk, pvc nid, 4x6 label, ocr..."
           aria-label="Search tools"
           class="w-full pl-10 pr-9 py-2.5 rounded-2xl border border-zinc-200 dark:border-zinc-800 bg-zinc-50/70 dark:bg-zinc-900/70 text-xs sm:text-sm text-zinc-950 dark:text-zinc-100 placeholder:text-zinc-400 focus:outline-none focus:ring-2 focus:ring-blue-500/40 focus:border-blue-500 transition"
         />
@@ -464,7 +464,7 @@ const filterTabs = [
         No matching tools found
       </p>
       <p class="text-xs text-zinc-500">
-        Try searching with simpler keywords like "pdf", "unlock", "redact", "label", "pvc", "teletalk", "upsc", "nid", "ocr", or "qr".
+        Try searching with simpler keywords like "bg", "pdf", "unlock", "redact", "label", "pvc", "teletalk", "upsc", "nid", "ocr", or "qr".
       </p>
       <button
         id="reset-search-btn"
