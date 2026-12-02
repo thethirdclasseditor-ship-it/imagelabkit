@@ -5,6 +5,7 @@ import {
   ChevronDown,
   Loader2,
   CornerDownRight,
+  Sparkles,
   Crop,
   ScanText,
   EyeOff,
@@ -23,6 +24,12 @@ interface HandoffTarget {
 }
 
 const HANDOFF_TARGETS: HandoffTarget[] = [
+  {
+    path: '/remove-background',
+    label: 'AI Background Remover',
+    desc: 'Cut out subject or add white studio BG',
+    icon: <Sparkles className="w-3.5 h-3.5" aria-hidden="true" />,
+  },
   {
     path: '/crop-image',
     label: 'Crop & Rotate',
@@ -220,7 +227,7 @@ export default function ContinueToMenu({
         disabled={disabled || isSending}
         aria-haspopup="menu"
         aria-expanded={open}
-        title="Send this file directly to Crop, OCR, Blur, Compress, or PDF without downloading"
+        title="Send this file directly to another tool without downloading"
         onClick={toggleMenu}
         className={`inline-flex items-center gap-1.5 rounded-xl border border-zinc-200 bg-white hover:bg-zinc-100 disabled:opacity-40 font-semibold text-zinc-700 transition active:scale-[0.98] cursor-pointer ${
           compact ? 'px-3 py-2 text-xs' : 'px-4 py-2.5 text-xs sm:text-sm'
