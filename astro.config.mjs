@@ -15,7 +15,6 @@ export default defineConfig({
     icon(),
     sitemap({
       filter: (page) =>
-        !page.includes('/remove-background') &&
         !page.includes('/photo-enhancer') &&
         !page.includes('/404'),
     }),
