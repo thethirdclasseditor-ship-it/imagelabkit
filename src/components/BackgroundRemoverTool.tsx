@@ -10,21 +10,31 @@ import {
   Trash2,
   SlidersHorizontal,
   Layers,
-  Cpu,
   RotateCcw,
   Eye,
   Scissors,
   Palette,
+  ZoomIn,
+  ZoomOut,
+  Maximize2,
+  Hand,
+  Eraser,
+  Paintbrush,
+  Undo2,
+  Redo2,
+  Pencil,
 } from 'lucide-react';
 import {
   formatFileSize,
   MAX_SAFE_CANVAS_PIXELS,
   normalizeImageBlob,
 } from '../engine/imageEngine';
+import { consumeHandoffFile } from '../engine/handoff';
 import ContinueToMenu from './ContinueToMenu';
 
 type BackdropMode = 'transparent' | 'color' | 'blur';
 type ExportFormat = 'image/png' | 'image/jpeg' | 'image/webp';
+type ToolMode = 'pan' | 'erase' | 'restore';
 
 interface AlphaMaskData {
   width: number;
@@ -37,6 +47,18 @@ interface SourceInfo {
   width: number;
   height: number;
   sizeBytes: number;
+}
+
+interface BrushPoint {
+  x: number; // 0..1 normalized
+  y: number; // 0..1 normalized
+}
+
+interface BrushStroke {
+  mode: 'erase' | 'restore';
+  diameterNorm: number; // fraction of min(w, h)
+  soft: boolean;
+  points: BrushPoint[];
 }
 
 interface TransformersModuleLike {
@@ -81,6 +103,7 @@ const TRANSFORMERS_CDN_URLS = [
   'https://cdn.jsdelivr.net/npm/@huggingface/transformers@3/+esm',
 ];
 const SUPPORTED_IMAGE_EXT = /\.(jpe?g|jfif|png|webp|avif|gif|bmp|heic|heif)$/i;
+const MAX_PREVIEW_DIM = 1100;
 
 const COLOR_SWATCHES: { hex: string; label: string }[] = [
   { hex: '#ffffff', label: 'Pure White (Passport / Amazon)' },
@@ -91,13 +114,18 @@ const COLOR_SWATCHES: { hex: string; label: string }[] = [
   { hex: '#dcfce7', label: 'Mint' },
 ];
 
-// Singleton caches so repeated photos run instantly without reloading the runtime or weights
 let transformersCache: TransformersModuleLike | null = null;
 let engineCache: LoadedEngine | null = null;
 let enginePromise: Promise<LoadedEngine> | null = null;
 
 function isSupportedImageFile(file: File): boolean {
   return file.type.startsWith('image/') || SUPPORTED_IMAGE_EXT.test(file.name);
+}
+
+function sanitizeBaseName(raw: string): string {
+  const withoutExt = raw.trim().replace(/\.(png|jpe?g|webp|avif|bmp)$/i, '');
+  const clean = withoutExt.replace(/[<>:"/\\|?*\x00-\x1f]+/g, '-').replace(/\s+/g, ' ').trim();
+  return clean || 'cutout_nobg';
 }
 
 function triggerDownload(blob: Blob, fileName: string) {
@@ -157,7 +185,6 @@ async function getBackgroundEngine(
     env.allowLocalModels = false;
     env.useBrowserCache = true;
 
-    // Keep single-threaded WASM when not Cross-Origin Isolated (preserves Safari & AdSense compatibility)
     if (env.backends?.onnx?.wasm && !window.crossOriginIsolated) {
       env.backends.onnx.wasm.numThreads = 1;
     }
@@ -214,7 +241,7 @@ async function getBackgroundEngine(
         });
       } catch {
         backend = 'wasm';
-        onProgress(85, 'Switching to universal WebAssembly engine...');
+        onProgress(85, 'Preparing local WebAssembly engine...');
         model = await AutoModel.from_pretrained(MODEL_ID, {
           device: 'wasm',
           dtype: 'fp32',
@@ -247,31 +274,141 @@ async function getBackgroundEngine(
   }
 }
 
+/** Builds a refined base alpha mask canvas from raw AI float probabilities */
+function buildBaseAlphaCanvas(
+  alphaMask: AlphaMaskData,
+  targetW: number,
+  targetH: number,
+  edgeContrast: number,
+  edgeFeather: number
+): HTMLCanvasElement {
+  const small = document.createElement('canvas');
+  small.width = alphaMask.width;
+  small.height = alphaMask.height;
+  const smCtx = small.getContext('2d');
+
+  const scaled = document.createElement('canvas');
+  scaled.width = targetW;
+  scaled.height = targetH;
+  const scCtx = scaled.getContext('2d');
+
+  if (!smCtx || !scCtx) {
+    small.width = 0;
+    small.height = 0;
+    return scaled;
+  }
+
+  const maskImgData = smCtx.createImageData(alphaMask.width, alphaMask.height);
+  const md = maskImgData.data;
+  const gain = 1 + edgeContrast / 25;
+
+  for (let i = 0; i < alphaMask.data.length; i++) {
+    let a = (alphaMask.data[i] - 0.5) * gain + 0.5;
+    if (a < 0.03) a = 0;
+    else if (a > 0.97) a = 1;
+    const p = i * 4;
+    md[p] = 255;
+    md[p + 1] = 255;
+    md[p + 2] = 255;
+    md[p + 3] = Math.round(a * 255);
+  }
+  smCtx.putImageData(maskImgData, 0, 0);
+
+  scCtx.imageSmoothingEnabled = true;
+  scCtx.imageSmoothingQuality = 'high';
+  if (edgeFeather > 0) {
+    const scaledFeather = edgeFeather * (Math.min(targetW, targetH) / 800);
+    scCtx.filter = `blur(${Math.max(0.5, scaledFeather)}px)`;
+  }
+  scCtx.drawImage(small, 0, 0, targetW, targetH);
+  scCtx.filter = 'none';
+
+  small.width = 0;
+  small.height = 0;
+  return scaled;
+}
+
+/** Paints a single manual erase/restore stroke onto an alpha mask canvas */
+function paintStrokeOnMask(
+  ctx: CanvasRenderingContext2D,
+  w: number,
+  h: number,
+  stroke: BrushStroke
+) {
+  if (stroke.points.length === 0) return;
+  const diameter = Math.max(2, stroke.diameterNorm * Math.min(w, h));
+  const radius = diameter / 2;
+
+  ctx.save();
+  ctx.globalCompositeOperation = stroke.mode === 'erase' ? 'destination-out' : 'source-over';
+  ctx.strokeStyle = '#ffffff';
+  ctx.fillStyle = '#ffffff';
+  ctx.lineCap = 'round';
+  ctx.lineJoin = 'round';
+  ctx.lineWidth = diameter;
+
+  if (stroke.soft) {
+    ctx.shadowColor = '#ffffff';
+    ctx.shadowBlur = Math.max(2, radius * 0.45);
+  }
+
+  if (stroke.points.length === 1) {
+    const pt = stroke.points[0];
+    ctx.beginPath();
+    ctx.arc(pt.x * w, pt.y * h, radius, 0, Math.PI * 2);
+    ctx.fill();
+  } else {
+    ctx.beginPath();
+    ctx.moveTo(stroke.points[0].x * w, stroke.points[0].y * h);
+    for (let i = 1; i < stroke.points.length; i++) {
+      ctx.lineTo(stroke.points[i].x * w, stroke.points[i].y * h);
+    }
+    ctx.stroke();
+  }
+  ctx.restore();
+}
+
 export default function BackgroundRemoverTool() {
   const [sourceImg, setSourceImg] = useState<HTMLImageElement | null>(null);
   const [sourceInfo, setSourceInfo] = useState<SourceInfo | null>(null);
-  const [sourcePreviewUrl, setSourcePreviewUrl] = useState<string>('');
+  const [customName, setCustomName] = useState<string>('');
   const [alphaMask, setAlphaMask] = useState<AlphaMaskData | null>(null);
-  const [activeBackend, setActiveBackend] = useState<'webgpu' | 'wasm' | null>(null);
 
-  // Studio Backdrop & Edge Refine Controls (all real-time, zero re-inference!)
+  // Interactive Tool, Zoom, Pan & Manual Brush State
+  const [toolMode, setToolMode] = useState<ToolMode>('pan');
+  const [brushSize, setBrushSize] = useState<number>(28); // 6..120
+  const [softBrush, setSoftBrush] = useState<boolean>(true);
+  const [showGhostOriginal, setShowGhostOriginal] = useState<boolean>(true);
+  const [strokes, setStrokes] = useState<BrushStroke[]>([]);
+  const [redoStrokes, setRedoStrokes] = useState<BrushStroke[]>([]);
+
+  const [zoom, setZoom] = useState<number>(1);
+  const [pan, setPan] = useState<{ x: number; y: number }>({ x: 0, y: 0 });
+  const [spacePressed, setSpacePressed] = useState<boolean>(false);
+  const [hoverCursor, setHoverCursor] = useState<{
+    x: number;
+    y: number;
+    diameter: number;
+    visible: boolean;
+  }>({ x: 0, y: 0, diameter: 24, visible: false });
+
+  // Studio Backdrop & Edge Controls
   const [backdrop, setBackdrop] = useState<BackdropMode>('transparent');
   const [bgColor, setBgColor] = useState<string>('#ffffff');
   const [blurStrength, setBlurStrength] = useState<number>(14);
-  const [edgeContrast, setEdgeContrast] = useState<number>(15); // -20..60
-  const [edgeFeather, setEdgeFeather] = useState<number>(0); // 0..5 px
+  const [edgeContrast, setEdgeContrast] = useState<number>(15);
+  const [edgeFeather, setEdgeFeather] = useState<number>(0);
   const [autoTrim, setAutoTrim] = useState<boolean>(false);
   const [exportFormat, setExportFormat] = useState<ExportFormat>('image/png');
 
-  // Compare & Output state
+  // Compare & Export State
   const [compareMode, setCompareMode] = useState<boolean>(false);
   const [splitPct, setSplitPct] = useState<number>(50);
-  const [outputUrl, setOutputUrl] = useState<string>('');
   const [outputBlob, setOutputBlob] = useState<Blob | null>(null);
   const [outputDims, setOutputDims] = useState<{ w: number; h: number }>({ w: 0, h: 0 });
-  const [inferenceMs, setInferenceMs] = useState<number>(0);
+  const [isEncodingExport, setIsEncodingExport] = useState<boolean>(false);
 
-  // Loading & Error state
+  // Loading & Error State
   const [isProcessing, setIsProcessing] = useState<boolean>(false);
   const [loadPct, setLoadPct] = useState<number>(0);
   const [statusLabel, setStatusLabel] = useState<string>('');
@@ -280,21 +417,147 @@ export default function BackgroundRemoverTool() {
   const [showPrivacyVerify, setShowPrivacyVerify] = useState<boolean>(false);
 
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const viewportRef = useRef<HTMLDivElement>(null);
+  const displayCanvasRef = useRef<HTMLCanvasElement>(null);
+  const previewMaskRef = useRef<HTMLCanvasElement | null>(null);
+  const fgTempRef = useRef<HTMLCanvasElement | null>(null);
+
   const sourceUrlRef = useRef<string>('');
-  const outputUrlRef = useRef<string>('');
   const dragDepthRef = useRef<number>(0);
   const runSeqRef = useRef<number>(0);
   const loadHandlerRef = useRef<(file: File) => void>(() => {});
+
+  const activeStrokeRef = useRef<BrushStroke | null>(null);
+  const panDragRef = useRef<{
+    startX: number;
+    startY: number;
+    origX: number;
+    origY: number;
+  } | null>(null);
 
   useEffect(() => {
     return () => {
       runSeqRef.current++;
       if (sourceUrlRef.current) URL.revokeObjectURL(sourceUrlRef.current);
-      if (outputUrlRef.current) URL.revokeObjectURL(outputUrlRef.current);
+      if (previewMaskRef.current) {
+        previewMaskRef.current.width = 0;
+        previewMaskRef.current.height = 0;
+      }
+      if (fgTempRef.current) {
+        fgTempRef.current.width = 0;
+        fgTempRef.current.height = 0;
+      }
     };
   }, []);
 
-  /** Runs local MODNet neural inference on an uploaded image (full-res preserved for compositing) */
+  /** Draws the interactive live canvas (60fps during brush strokes + backdrop/compare/ghost) */
+  const renderInteractiveCanvas = useCallback(() => {
+    const canvas = displayCanvasRef.current;
+    const maskCanvas = previewMaskRef.current;
+    if (!canvas || !maskCanvas || !sourceImg) return;
+
+    const w = maskCanvas.width;
+    const h = maskCanvas.height;
+    if (canvas.width !== w || canvas.height !== h) {
+      canvas.width = w;
+      canvas.height = h;
+    }
+
+    let fg = fgTempRef.current;
+    if (!fg) {
+      fg = document.createElement('canvas');
+      fgTempRef.current = fg;
+    }
+    if (fg.width !== w || fg.height !== h) {
+      fg.width = w;
+      fg.height = h;
+    }
+
+    const fgCtx = fg.getContext('2d');
+    const outCtx = canvas.getContext('2d');
+    if (!fgCtx || !outCtx) return;
+
+    fgCtx.clearRect(0, 0, w, h);
+    fgCtx.imageSmoothingEnabled = true;
+    fgCtx.imageSmoothingQuality = 'high';
+    fgCtx.globalCompositeOperation = 'source-over';
+    fgCtx.drawImage(sourceImg, 0, 0, w, h);
+    fgCtx.globalCompositeOperation = 'destination-in';
+    fgCtx.drawImage(maskCanvas, 0, 0, w, h);
+    fgCtx.globalCompositeOperation = 'source-over';
+
+    outCtx.clearRect(0, 0, w, h);
+    outCtx.imageSmoothingEnabled = true;
+    outCtx.imageSmoothingQuality = 'high';
+
+    if (backdrop === 'color') {
+      outCtx.fillStyle = bgColor;
+      outCtx.fillRect(0, 0, w, h);
+    } else if (backdrop === 'blur') {
+      outCtx.save();
+      const previewBlur = Math.max(1, blurStrength * (w / Math.max(1, sourceImg.naturalWidth)));
+      outCtx.filter = `blur(${previewBlur}px)`;
+      const bleed = Math.round(previewBlur * 1.6);
+      outCtx.drawImage(sourceImg, -bleed, -bleed, w + bleed * 2, h + bleed * 2);
+      outCtx.restore();
+    } else if (toolMode === 'restore' && showGhostOriginal && !compareMode) {
+      // Faint original guide behind transparent pixels so user can see what to restore
+      outCtx.save();
+      outCtx.globalAlpha = 0.24;
+      outCtx.drawImage(sourceImg, 0, 0, w, h);
+      outCtx.restore();
+    }
+
+    outCtx.drawImage(fg, 0, 0, w, h);
+
+    if (compareMode) {
+      const splitX = Math.round((splitPct / 100) * w);
+      outCtx.save();
+      outCtx.beginPath();
+      outCtx.rect(0, 0, splitX, h);
+      outCtx.clip();
+      outCtx.drawImage(sourceImg, 0, 0, w, h);
+      outCtx.restore();
+
+      outCtx.save();
+      outCtx.fillStyle = '#3b82f6';
+      outCtx.fillRect(Math.max(0, splitX - 1), 0, Math.max(2, Math.round(w * 0.004)), h);
+      outCtx.restore();
+    }
+  }, [sourceImg, backdrop, bgColor, blurStrength, toolMode, showGhostOriginal, compareMode, splitPct]);
+
+  // Rebuild cached preview mask whenever AI mask, edge sliders, or committed strokes change
+  useEffect(() => {
+    if (!sourceImg || !alphaMask) return;
+
+    const rawW = sourceImg.naturalWidth || sourceImg.width;
+    const rawH = sourceImg.naturalHeight || sourceImg.height;
+    const prevScale = Math.min(1, MAX_PREVIEW_DIM / Math.max(rawW, rawH, 1));
+    const prevW = Math.max(1, Math.round(rawW * prevScale));
+    const prevH = Math.max(1, Math.round(rawH * prevScale));
+
+    const nextMask = buildBaseAlphaCanvas(alphaMask, prevW, prevH, edgeContrast, edgeFeather);
+    const mCtx = nextMask.getContext('2d');
+    if (mCtx) {
+      for (const s of strokes) {
+        paintStrokeOnMask(mCtx, prevW, prevH, s);
+      }
+    }
+
+    if (previewMaskRef.current) {
+      previewMaskRef.current.width = 0;
+      previewMaskRef.current.height = 0;
+    }
+    previewMaskRef.current = nextMask;
+    renderInteractiveCanvas();
+  }, [sourceImg, alphaMask, edgeContrast, edgeFeather, strokes, renderInteractiveCanvas]);
+
+  // Repaint interactive canvas instantly when backdrop/compare/ghost settings change
+  useEffect(() => {
+    renderInteractiveCanvas();
+  }, [renderInteractiveCanvas]);
+
+  /** Runs local MODNet neural inference on an uploaded image */
   const handleLoadImage = useCallback(async (file: File) => {
     setErrorMsg(null);
     if (!isSupportedImageFile(file)) {
@@ -306,6 +569,12 @@ export default function BackgroundRemoverTool() {
     setIsProcessing(true);
     setAlphaMask(null);
     setOutputBlob(null);
+    setStrokes([]);
+    setRedoStrokes([]);
+    setZoom(1);
+    setPan({ x: 0, y: 0 });
+    setToolMode('pan');
+    setCompareMode(false);
     setLoadPct(4);
     setStatusLabel('Decoding image locally...');
 
@@ -330,16 +599,19 @@ export default function BackgroundRemoverTool() {
 
       if (sourceUrlRef.current) URL.revokeObjectURL(sourceUrlRef.current);
       sourceUrlRef.current = nextSrcUrl;
+
+      const origName = file.name || 'photo.png';
+      const defaultBase = `${origName.replace(/\.[^/.]+$/, '') || 'cutout'}_nobg`;
       setSourceImg(img);
-      setSourcePreviewUrl(nextSrcUrl);
+      setCustomName(defaultBase);
       setSourceInfo({
-        name: file.name || 'photo.png',
+        name: origName,
         width: img.naturalWidth || img.width,
         height: img.naturalHeight || img.height,
         sizeBytes: file.size,
       });
 
-      // Downscale input copy to <=1024px strictly for neural mask inference (saves mobile RAM, full res kept for export)
+      // Downscale copy to <=1024px strictly for neural mask inference (full resolution preserved for export)
       const inferMaxSide = 1024;
       const inferScale = Math.min(
         1,
@@ -368,15 +640,9 @@ export default function BackgroundRemoverTool() {
       });
 
       if (runSeqRef.current !== seq) return;
-      setActiveBackend(engine.backend);
       setLoadPct(99);
-      setStatusLabel(
-        engine.backend === 'webgpu'
-          ? 'Cutting background on your GPU (WebGPU)...'
-          : 'Cutting background locally (WebAssembly)...'
-      );
+      setStatusLabel('Removing background locally...');
 
-      const t0 = performance.now();
       const rawImg = await engine.RawImage.fromURL(inferUrl);
       const { pixel_values } = await engine.processor(rawImg);
 
@@ -384,11 +650,10 @@ export default function BackgroundRemoverTool() {
       try {
         outputs = await engine.model({ input: pixel_values });
       } catch (inferErr) {
-        // Automatic fallback if WebGPU execution fails on a specific mobile/desktop driver
         if (engine.backend === 'webgpu') {
           engineCache = null;
           enginePromise = null;
-          setStatusLabel('Retrying on universal WebAssembly engine...');
+          setStatusLabel('Finishing background cutout...');
           const transformers = await loadTransformersRuntime();
           const wasmModel = await transformers.AutoModel.from_pretrained(MODEL_ID, {
             device: 'wasm',
@@ -397,14 +662,12 @@ export default function BackgroundRemoverTool() {
           engine.model = wasmModel;
           engine.backend = 'wasm';
           engineCache = engine;
-          setActiveBackend('wasm');
           outputs = await wasmModel({ input: pixel_values });
         } else {
           throw inferErr;
         }
       }
 
-      const elapsed = Math.round(performance.now() - t0);
       if (runSeqRef.current !== seq) return;
 
       const outTensor = (outputs.output ?? Object.values(outputs)[0]) as
@@ -441,7 +704,6 @@ export default function BackgroundRemoverTool() {
         alphaFloats[i] = Math.max(0, Math.min(1, a));
       }
 
-      setInferenceMs(elapsed);
       setAlphaMask({ width: maskW, height: maskH, data: alphaFloats });
     } catch (err) {
       if (runSeqRef.current === seq) {
@@ -467,6 +729,14 @@ export default function BackgroundRemoverTool() {
     void handleLoadImage(f);
   };
 
+  // Auto-receive file sent from another ImageLabKit tool via ContinueToMenu
+  useEffect(() => {
+    void consumeHandoffFile().then((file) => {
+      if (file) loadHandlerRef.current(file);
+    });
+  }, []);
+
+  // Global drag-drop, Ctrl+V paste, Space-to-pan, and Ctrl+Z / Ctrl+Y undo/redo shortcuts
   useEffect(() => {
     const hasFiles = (e: DragEvent) =>
       Boolean(e.dataTransfer && Array.from(e.dataTransfer.types).includes('Files'));
@@ -496,11 +766,49 @@ export default function BackgroundRemoverTool() {
       if (f) loadHandlerRef.current(f);
     };
     const onPaste = (e: ClipboardEvent) => {
+      const target = e.target as HTMLElement | null;
+      if (target && (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA')) return;
       const f = e.clipboardData?.files?.[0];
       if (f && isSupportedImageFile(f)) {
         e.preventDefault();
         loadHandlerRef.current(f);
       }
+    };
+    const onKeyDown = (e: KeyboardEvent) => {
+      const target = e.target as HTMLElement | null;
+      if (target && (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA')) return;
+      if (e.code === 'Space') {
+        e.preventDefault();
+        setSpacePressed(true);
+      } else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z') {
+        e.preventDefault();
+        if (e.shiftKey) {
+          setRedoStrokes((prevRedo) => {
+            if (prevRedo.length === 0) return prevRedo;
+            const next = prevRedo[prevRedo.length - 1];
+            setStrokes((prevS) => [...prevS, next]);
+            return prevRedo.slice(0, -1);
+          });
+        } else {
+          setStrokes((prevS) => {
+            if (prevS.length === 0) return prevS;
+            const popped = prevS[prevS.length - 1];
+            setRedoStrokes((prevR) => [...prevR, popped]);
+            return prevS.slice(0, -1);
+          });
+        }
+      } else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'y') {
+        e.preventDefault();
+        setRedoStrokes((prevRedo) => {
+          if (prevRedo.length === 0) return prevRedo;
+          const next = prevRedo[prevRedo.length - 1];
+          setStrokes((prevS) => [...prevS, next]);
+          return prevRedo.slice(0, -1);
+        });
+      }
+    };
+    const onKeyUp = (e: KeyboardEvent) => {
+      if (e.code === 'Space') setSpacePressed(false);
     };
 
     window.addEventListener('dragenter', onDragEnter);
@@ -508,25 +816,30 @@ export default function BackgroundRemoverTool() {
     window.addEventListener('dragleave', onDragLeave);
     window.addEventListener('drop', onDrop);
     window.addEventListener('paste', onPaste);
+    window.addEventListener('keydown', onKeyDown);
+    window.addEventListener('keyup', onKeyUp);
     return () => {
       window.removeEventListener('dragenter', onDragEnter);
       window.removeEventListener('dragover', onDragOver);
       window.removeEventListener('dragleave', onDragLeave);
       window.removeEventListener('drop', onDrop);
       window.removeEventListener('paste', onPaste);
+      window.removeEventListener('keydown', onKeyDown);
+      window.removeEventListener('keyup', onKeyUp);
     };
   }, []);
 
-  // Real-Time Full-Resolution Compositor (Backdrop, Edge Refine, Feather, Auto-Trim)
+  // Full-Resolution Export Blob Compositor (replays AI mask + manual Erase/Restore strokes + backdrop + Auto-Trim)
   useEffect(() => {
     if (!sourceImg || !alphaMask) return;
 
     let cancelled = false;
+    setIsEncodingExport(true);
+
     const timer = window.setTimeout(async () => {
       const rawW = sourceImg.naturalWidth || sourceImg.width;
       const rawH = sourceImg.naturalHeight || sourceImg.height;
 
-      // Guard iOS Safari canvas pixel limit safely while preserving up to 4K resolution
       let scale = 1;
       if (rawW * rawH > MAX_SAFE_CANVAS_PIXELS) {
         scale = Math.sqrt(MAX_SAFE_CANVAS_PIXELS / Math.max(1, rawW * rawH));
@@ -534,66 +847,69 @@ export default function BackgroundRemoverTool() {
       const fullW = Math.max(1, Math.round(rawW * scale));
       const fullH = Math.max(1, Math.round(rawH * scale));
 
-      const smallMaskCanvas = document.createElement('canvas');
-      const scaledMaskCanvas = document.createElement('canvas');
+      const fullMask = buildBaseAlphaCanvas(alphaMask, fullW, fullH, edgeContrast, edgeFeather);
       const fgCanvas = document.createElement('canvas');
       const finalCanvas = document.createElement('canvas');
 
       try {
-        // 1. Build refined alpha mask on small canvas
-        smallMaskCanvas.width = alphaMask.width;
-        smallMaskCanvas.height = alphaMask.height;
-        const smCtx = smallMaskCanvas.getContext('2d');
-        if (!smCtx) return;
-
-        const maskImgData = smCtx.createImageData(alphaMask.width, alphaMask.height);
-        const md = maskImgData.data;
-
-        const gain = 1 + edgeContrast / 25;
-        let minMX = alphaMask.width;
-        let minMY = alphaMask.height;
-        let maxMX = 0;
-        let maxMY = 0;
-        let hasOpaque = false;
-
-        for (let y = 0; y < alphaMask.height; y++) {
-          for (let x = 0; x < alphaMask.width; x++) {
-            const idx = y * alphaMask.width + x;
-            let a = (alphaMask.data[idx] - 0.5) * gain + 0.5;
-            if (a < 0.03) a = 0;
-            else if (a > 0.97) a = 1;
-            const byte = Math.round(a * 255);
-            const p = idx * 4;
-            md[p] = 255;
-            md[p + 1] = 255;
-            md[p + 2] = 255;
-            md[p + 3] = byte;
-
-            if (byte > 14) {
-              if (x < minMX) minMX = x;
-              if (y < minMY) minMY = y;
-              if (x > maxMX) maxMX = x;
-              if (y > maxMY) maxMY = y;
-              hasOpaque = true;
-            }
+        const mCtx = fullMask.getContext('2d', { willReadFrequently: true });
+        if (mCtx) {
+          for (const s of strokes) {
+            paintStrokeOnMask(mCtx, fullW, fullH, s);
           }
         }
-        smCtx.putImageData(maskImgData, 0, 0);
 
-        // 2. Smoothly upscale alpha mask to full resolution (with optional edge feather)
-        scaledMaskCanvas.width = fullW;
-        scaledMaskCanvas.height = fullH;
-        const scCtx = scaledMaskCanvas.getContext('2d');
-        if (!scCtx) return;
-        scCtx.imageSmoothingEnabled = true;
-        scCtx.imageSmoothingQuality = 'high';
-        if (edgeFeather > 0) {
-          scCtx.filter = `blur(${edgeFeather}px)`;
+        // Compute tight bounding box from the FINAL edited alpha mask when Auto-Trim is enabled
+        let sx = 0;
+        let sy = 0;
+        let sw = fullW;
+        let sh = fullH;
+
+        if (autoTrim && backdrop === 'transparent' && mCtx) {
+          const sampleScale = Math.min(1, 512 / Math.max(fullW, fullH, 1));
+          const smW = Math.max(1, Math.round(fullW * sampleScale));
+          const smH = Math.max(1, Math.round(fullH * sampleScale));
+          const probe = document.createElement('canvas');
+          probe.width = smW;
+          probe.height = smH;
+          const pCtx = probe.getContext('2d', { willReadFrequently: true });
+          if (pCtx) {
+            pCtx.drawImage(fullMask, 0, 0, smW, smH);
+            const px = pCtx.getImageData(0, 0, smW, smH).data;
+            let minX = smW;
+            let minY = smH;
+            let maxX = 0;
+            let maxY = 0;
+            let found = false;
+            for (let y = 0; y < smH; y++) {
+              for (let x = 0; x < smW; x++) {
+                if (px[(y * smW + x) * 4 + 3] > 14) {
+                  if (x < minX) minX = x;
+                  if (y < minY) minY = y;
+                  if (x > maxX) maxX = x;
+                  if (y > maxY) maxY = y;
+                  found = true;
+                }
+              }
+            }
+            if (found && maxX > minX && maxY > minY) {
+              const pad = Math.max(6, Math.round(Math.min(fullW, fullH) * 0.015));
+              const x1 = Math.max(0, Math.floor((minX / smW) * fullW) - pad);
+              const y1 = Math.max(0, Math.floor((minY / smH) * fullH) - pad);
+              const x2 = Math.min(fullW, Math.ceil(((maxX + 1) / smW) * fullW) + pad);
+              const y2 = Math.min(fullH, Math.ceil(((maxY + 1) / smH) * fullH) + pad);
+              if (x2 - x1 > 16 && y2 - y1 > 16) {
+                sx = x1;
+                sy = y1;
+                sw = x2 - x1;
+                sh = y2 - y1;
+              }
+            }
+          }
+          probe.width = 0;
+          probe.height = 0;
         }
-        scCtx.drawImage(smallMaskCanvas, 0, 0, fullW, fullH);
-        scCtx.filter = 'none';
 
-        // 3. Cut full-resolution foreground using GPU destination-in compositing
         fgCanvas.width = fullW;
         fgCanvas.height = fullH;
         const fgCtx = fgCanvas.getContext('2d');
@@ -602,30 +918,9 @@ export default function BackgroundRemoverTool() {
         fgCtx.imageSmoothingQuality = 'high';
         fgCtx.drawImage(sourceImg, 0, 0, fullW, fullH);
         fgCtx.globalCompositeOperation = 'destination-in';
-        fgCtx.drawImage(scaledMaskCanvas, 0, 0, fullW, fullH);
+        fgCtx.drawImage(fullMask, 0, 0, fullW, fullH);
         fgCtx.globalCompositeOperation = 'source-over';
 
-        // 4. Optional Auto-Trim transparent padding
-        let sx = 0;
-        let sy = 0;
-        let sw = fullW;
-        let sh = fullH;
-
-        if (autoTrim && backdrop === 'transparent' && hasOpaque && maxMX > minMX && maxMY > minMY) {
-          const pad = Math.max(6, Math.round(Math.min(fullW, fullH) * 0.015));
-          const x1 = Math.max(0, Math.floor((minMX / alphaMask.width) * fullW) - pad);
-          const y1 = Math.max(0, Math.floor((minMY / alphaMask.height) * fullH) - pad);
-          const x2 = Math.min(fullW, Math.ceil(((maxMX + 1) / alphaMask.width) * fullW) + pad);
-          const y2 = Math.min(fullH, Math.ceil(((maxMY + 1) / alphaMask.height) * fullH) + pad);
-          if (x2 - x1 > 16 && y2 - y1 > 16) {
-            sx = x1;
-            sy = y1;
-            sw = x2 - x1;
-            sh = y2 - y1;
-          }
-        }
-
-        // 5. Composite selected backdrop + foreground
         finalCanvas.width = sw;
         finalCanvas.height = sh;
         const outCtx = finalCanvas.getContext('2d');
@@ -660,24 +955,18 @@ export default function BackgroundRemoverTool() {
         );
         if (cancelled || !blob) return;
 
-        const nextUrl = URL.createObjectURL(blob);
-        if (outputUrlRef.current) URL.revokeObjectURL(outputUrlRef.current);
-        outputUrlRef.current = nextUrl;
-
-        setOutputUrl(nextUrl);
         setOutputBlob(blob);
         setOutputDims({ w: sw, h: sh });
       } finally {
-        smallMaskCanvas.width = 0;
-        smallMaskCanvas.height = 0;
-        scaledMaskCanvas.width = 0;
-        scaledMaskCanvas.height = 0;
+        fullMask.width = 0;
+        fullMask.height = 0;
         fgCanvas.width = 0;
         fgCanvas.height = 0;
         finalCanvas.width = 0;
         finalCanvas.height = 0;
+        if (!cancelled) setIsEncodingExport(false);
       }
-    }, 60);
+    }, 90);
 
     return () => {
       cancelled = true;
@@ -686,6 +975,7 @@ export default function BackgroundRemoverTool() {
   }, [
     sourceImg,
     alphaMask,
+    strokes,
     backdrop,
     bgColor,
     blurStrength,
@@ -695,40 +985,196 @@ export default function BackgroundRemoverTool() {
     exportFormat,
   ]);
 
+  // Interactive Pointer Handlers (Pan, Erase, Restore + Live Brush Cursor)
+  const effectiveTool: ToolMode = spacePressed || compareMode ? 'pan' : toolMode;
+
+  const getNormalizedPoint = (clientX: number, clientY: number): BrushPoint | null => {
+    const el = displayCanvasRef.current;
+    if (!el) return null;
+    const rect = el.getBoundingClientRect();
+    if (rect.width <= 0 || rect.height <= 0) return null;
+    return {
+      x: Math.max(0, Math.min(1, (clientX - rect.left) / rect.width)),
+      y: Math.max(0, Math.min(1, (clientY - rect.top) / rect.height)),
+    };
+  };
+
+  const updateBrushCursor = (clientX: number, clientY: number) => {
+    const vp = viewportRef.current;
+    const canvas = displayCanvasRef.current;
+    if (!vp || !canvas || effectiveTool === 'pan') {
+      setHoverCursor((c) => (c.visible ? { ...c, visible: false } : c));
+      return;
+    }
+    const vpRect = vp.getBoundingClientRect();
+    const cRect = canvas.getBoundingClientRect();
+    const diameterCss = Math.max(6, (brushSize / 400) * Math.min(cRect.width, cRect.height));
+    setHoverCursor({
+      x: clientX - vpRect.left,
+      y: clientY - vpRect.top,
+      diameter: diameterCss,
+      visible: true,
+    });
+  };
+
+  const onViewportPointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
+    if (isProcessing || !alphaMask) return;
+    e.preventDefault();
+    e.currentTarget.setPointerCapture(e.pointerId);
+
+    if (effectiveTool === 'pan' || e.button === 1) {
+      panDragRef.current = {
+        startX: e.clientX,
+        startY: e.clientY,
+        origX: pan.x,
+        origY: pan.y,
+      };
+      return;
+    }
+
+    const pt = getNormalizedPoint(e.clientX, e.clientY);
+    const maskCanvas = previewMaskRef.current;
+    if (!pt || !maskCanvas) return;
+
+    const stroke: BrushStroke = {
+      mode: effectiveTool,
+      diameterNorm: brushSize / 400,
+      soft: softBrush,
+      points: [pt],
+    };
+    activeStrokeRef.current = stroke;
+
+    const mCtx = maskCanvas.getContext('2d');
+    if (mCtx) {
+      paintStrokeOnMask(mCtx, maskCanvas.width, maskCanvas.height, stroke);
+      renderInteractiveCanvas();
+    }
+  };
+
+  const onViewportPointerMove = (e: React.PointerEvent<HTMLDivElement>) => {
+    updateBrushCursor(e.clientX, e.clientY);
+
+    if (panDragRef.current) {
+      const dx = e.clientX - panDragRef.current.startX;
+      const dy = e.clientY - panDragRef.current.startY;
+      setPan({ x: panDragRef.current.origX + dx, y: panDragRef.current.origY + dy });
+      return;
+    }
+
+    const active = activeStrokeRef.current;
+    const maskCanvas = previewMaskRef.current;
+    if (!active || !maskCanvas) return;
+
+    const pt = getNormalizedPoint(e.clientX, e.clientY);
+    if (!pt) return;
+
+    const prevPt = active.points[active.points.length - 1];
+    active.points.push(pt);
+
+    // Incrementally paint just the newest segment for buttery 60fps performance
+    const mCtx = maskCanvas.getContext('2d');
+    if (mCtx) {
+      paintStrokeOnMask(mCtx, maskCanvas.width, maskCanvas.height, {
+        ...active,
+        points: [prevPt, pt],
+      });
+      renderInteractiveCanvas();
+    }
+  };
+
+  const onViewportPointerUp = (e: React.PointerEvent<HTMLDivElement>) => {
+    if (e.currentTarget.hasPointerCapture?.(e.pointerId)) {
+      e.currentTarget.releasePointerCapture(e.pointerId);
+    }
+
+    if (panDragRef.current) {
+      panDragRef.current = null;
+      return;
+    }
+
+    const committed = activeStrokeRef.current;
+    activeStrokeRef.current = null;
+    if (committed && committed.points.length > 0) {
+      setStrokes((prev) => [...prev, committed]);
+      setRedoStrokes([]);
+    }
+  };
+
+  const onViewportWheel = (e: React.WheelEvent<HTMLDivElement>) => {
+    if (!alphaMask || isProcessing) return;
+    e.preventDefault();
+    const factor = e.deltaY < 0 ? 1.15 : 0.87;
+    setZoom((z) => {
+      const next = Math.max(0.5, Math.min(5, Number((z * factor).toFixed(2))));
+      if (next <= 1) setPan({ x: 0, y: 0 });
+      return next;
+    });
+  };
+
+  const adjustZoom = (delta: number) => {
+    setZoom((z) => {
+      const next = Math.max(0.5, Math.min(5, Number((z + delta).toFixed(2))));
+      if (next <= 1) setPan({ x: 0, y: 0 });
+      return next;
+    });
+  };
+
+  const resetView = () => {
+    setZoom(1);
+    setPan({ x: 0, y: 0 });
+  };
+
+  const handleUndo = () => {
+    if (strokes.length === 0) return;
+    const popped = strokes[strokes.length - 1];
+    setStrokes((prev) => prev.slice(0, -1));
+    setRedoStrokes((prev) => [...prev, popped]);
+  };
+
+  const handleRedo = () => {
+    if (redoStrokes.length === 0) return;
+    const next = redoStrokes[redoStrokes.length - 1];
+    setRedoStrokes((prev) => prev.slice(0, -1));
+    setStrokes((prev) => [...prev, next]);
+  };
+
   const resetAll = () => {
     runSeqRef.current++;
     if (sourceUrlRef.current) {
       URL.revokeObjectURL(sourceUrlRef.current);
       sourceUrlRef.current = '';
     }
-    if (outputUrlRef.current) {
-      URL.revokeObjectURL(outputUrlRef.current);
-      outputUrlRef.current = '';
-    }
     setSourceImg(null);
     setSourceInfo(null);
-    setSourcePreviewUrl('');
+    setCustomName('');
     setAlphaMask(null);
-    setOutputUrl('');
+    setStrokes([]);
+    setRedoStrokes([]);
     setOutputBlob(null);
     setOutputDims({ w: 0, h: 0 });
     setErrorMsg(null);
     setCompareMode(false);
+    setZoom(1);
+    setPan({ x: 0, y: 0 });
+    setToolMode('pan');
   };
 
   const activeMime: ExportFormat =
     backdrop === 'transparent' && exportFormat === 'image/jpeg' ? 'image/png' : exportFormat;
   const ext = activeMime === 'image/jpeg' ? 'jpg' : activeMime === 'image/webp' ? 'webp' : 'png';
-  const baseName = sourceInfo?.name.replace(/\.[^/.]+$/, '') || 'cutout';
-  const downloadFileName = `${baseName}_nobg.${ext}`;
+  const downloadFileName = `${sanitizeBaseName(customName)}.${ext}`;
 
   const checkerboardStyle: React.CSSProperties = {
     backgroundImage:
       'linear-gradient(45deg, #e4e4e7 25%, transparent 25%), linear-gradient(-45deg, #e4e4e7 25%, transparent 25%), linear-gradient(45deg, transparent 75%, #e4e4e7 75%), linear-gradient(-45deg, transparent 75%, #e4e4e7 75%)',
-    backgroundSize: '20px 20px',
-    backgroundPosition: '0 0, 0 10px, 10px -10px, -10px 0px',
+    backgroundSize: '18px 18px',
+    backgroundPosition: '0 0, 0 9px, 9px -9px, -9px 0px',
     backgroundColor: '#fafafa',
   };
+
+  // Compute crisp fitted display size so even small 150px photos look generous and easy to edit
+  const aspectRatio =
+    sourceInfo && sourceInfo.height > 0 ? sourceInfo.width / sourceInfo.height : 1;
 
   return (
     <div className="space-y-4 animate-fade-up">
@@ -776,7 +1222,10 @@ export default function BackgroundRemoverTool() {
               className="group min-h-[320px] sm:min-h-[360px] flex flex-col items-center justify-center rounded-2xl border border-dashed border-zinc-300 hover:border-blue-500/70 bg-zinc-50/60 hover:bg-blue-50/20 dark:hover:bg-blue-950/15 p-8 text-center cursor-pointer transition-all"
             >
               <div className="w-16 h-16 rounded-2xl bg-white dark:bg-zinc-900 border border-zinc-200 shadow-sm flex items-center justify-center mb-6 group-hover:-translate-y-1 transition-transform">
-                <Sparkles className="w-7 h-7 text-zinc-900 dark:text-white group-hover:text-blue-600 transition-colors" aria-hidden="true" />
+                <Sparkles
+                  className="w-7 h-7 text-zinc-900 dark:text-white group-hover:text-blue-600 transition-colors"
+                  aria-hidden="true"
+                />
               </div>
 
               <span className="btn-studio-accent inline-flex items-center gap-2 px-7 py-3.5 rounded-2xl font-semibold text-sm sm:text-[15px]">
@@ -791,34 +1240,36 @@ export default function BackgroundRemoverTool() {
               </p>
 
               <p className="text-[11px] font-medium text-zinc-400 mt-3 uppercase tracking-wide">
-                Full Original Resolution · Unlimited Free · No Login · 100% Local WebGPU / WASM AI
+                Full Resolution · Erase &amp; Restore Brush · Zoom · Unlimited Free · 0 Bytes Uploaded
               </p>
             </div>
           </div>
         ) : (
           <div className="grid lg:grid-cols-12 divide-y lg:divide-y-0 lg:divide-x divide-zinc-200/80">
-            {/* Left: Cutout Preview Stage & Before/After Slider */}
-            <div className="lg:col-span-7 bg-zinc-950 p-4 sm:p-6 flex flex-col justify-between gap-4 select-none">
-              <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-zinc-400">
-                <div className="flex items-center gap-2 min-w-0">
-                  <span className="truncate font-semibold max-w-[180px] text-zinc-200">
-                    {sourceInfo?.name}
-                  </span>
-                  {activeBackend && (
-                    <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-emerald-500/15 text-emerald-300 font-mono text-[10.5px] uppercase">
-                      <Cpu className="w-3 h-3" aria-hidden="true" />
-                      {activeBackend}
-                      {inferenceMs > 0 ? ` · ${(inferenceMs / 1000).toFixed(1)}s` : ''}
-                    </span>
-                  )}
+            {/* Left: Interactive Zoom/Pan/Brush Preview Stage */}
+            <div className="lg:col-span-7 bg-zinc-950 p-4 sm:p-5 flex flex-col justify-between gap-3 select-none">
+              {/* Top Bar: Inline Editable Filename + Compare / New / Delete */}
+              <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+                <div className="flex items-center gap-1.5 bg-white/8 hover:bg-white/12 focus-within:bg-white/15 focus-within:ring-1 focus-within:ring-blue-400 rounded-xl px-2.5 py-1.5 transition min-w-0 max-w-[260px] flex-1 sm:flex-initial">
+                  <Pencil className="w-3.5 h-3.5 text-zinc-400 shrink-0" aria-hidden="true" />
+                  <input
+                    type="text"
+                    aria-label="Edit output filename"
+                    title="Click to rename file before downloading"
+                    value={customName}
+                    onChange={(e) => setCustomName(e.target.value)}
+                    placeholder="filename"
+                    className="bg-transparent text-zinc-100 placeholder:text-zinc-500 font-semibold text-xs outline-none w-full min-w-[90px]"
+                  />
+                  <span className="text-[10.5px] font-mono text-zinc-400 shrink-0">.{ext}</span>
                 </div>
 
-                <div className="flex items-center gap-1.5">
-                  {outputUrl && !isProcessing && (
+                <div className="flex items-center gap-1.5 shrink-0">
+                  {alphaMask && !isProcessing && (
                     <button
                       type="button"
                       onClick={() => setCompareMode((v) => !v)}
-                      className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-[11px] font-semibold cursor-pointer transition ${
+                      className={`inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-[11px] font-semibold cursor-pointer transition ${
                         compareMode
                           ? 'bg-blue-600 text-white'
                           : 'bg-white/10 hover:bg-white/20 text-zinc-200'
@@ -832,7 +1283,7 @@ export default function BackgroundRemoverTool() {
                     type="button"
                     disabled={isProcessing}
                     onClick={() => fileInputRef.current?.click()}
-                    className="px-2.5 py-1 rounded-lg bg-white/10 hover:bg-white/20 text-zinc-200 text-[11px] font-semibold cursor-pointer"
+                    className="px-2.5 py-1.5 rounded-lg bg-white/10 hover:bg-white/20 text-zinc-200 text-[11px] font-semibold cursor-pointer"
                   >
                     New Photo
                   </button>
@@ -848,9 +1299,201 @@ export default function BackgroundRemoverTool() {
                 </div>
               </div>
 
-              <div className="flex-1 flex flex-col items-center justify-center gap-3 min-h-[350px]">
+              {/* Interactive Tool & Zoom Bar */}
+              {alphaMask && !isProcessing && (
+                <div className="flex flex-wrap items-center justify-between gap-2 bg-zinc-900/90 border border-white/10 rounded-xl px-2.5 py-1.5">
+                  {/* Pan / Erase / Restore */}
+                  <div className="flex items-center gap-1">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setToolMode('pan');
+                        setCompareMode(false);
+                      }}
+                      title="Pan & inspect (or hold Space)"
+                      className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-[11px] font-semibold transition cursor-pointer ${
+                        toolMode === 'pan' && !compareMode
+                          ? 'bg-blue-600 text-white'
+                          : 'text-zinc-300 hover:bg-white/10'
+                      }`}
+                    >
+                      <Hand className="w-3.5 h-3.5" aria-hidden="true" />
+                      <span>Move</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setToolMode('erase');
+                        setCompareMode(false);
+                      }}
+                      title="Manually erase extra background areas"
+                      className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-[11px] font-semibold transition cursor-pointer ${
+                        toolMode === 'erase' && !compareMode
+                          ? 'bg-rose-600 text-white'
+                          : 'text-zinc-300 hover:bg-white/10'
+                      }`}
+                    >
+                      <Eraser className="w-3.5 h-3.5" aria-hidden="true" />
+                      <span>Erase</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setToolMode('restore');
+                        setCompareMode(false);
+                      }}
+                      title="Restore accidentally removed parts"
+                      className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-[11px] font-semibold transition cursor-pointer ${
+                        toolMode === 'restore' && !compareMode
+                          ? 'bg-emerald-600 text-white'
+                          : 'text-zinc-300 hover:bg-white/10'
+                      }`}
+                    >
+                      <Paintbrush className="w-3.5 h-3.5" aria-hidden="true" />
+                      <span>Restore</span>
+                    </button>
+                  </div>
+
+                  {/* Undo / Redo + Zoom Controls */}
+                  <div className="flex items-center gap-1">
+                    <button
+                      type="button"
+                      disabled={strokes.length === 0}
+                      onClick={handleUndo}
+                      title="Undo brush stroke (Ctrl+Z)"
+                      aria-label="Undo"
+                      className="p-1.5 rounded-lg text-zinc-300 hover:bg-white/10 disabled:opacity-30 cursor-pointer"
+                    >
+                      <Undo2 className="w-3.5 h-3.5" aria-hidden="true" />
+                    </button>
+                    <button
+                      type="button"
+                      disabled={redoStrokes.length === 0}
+                      onClick={handleRedo}
+                      title="Redo brush stroke (Ctrl+Y)"
+                      aria-label="Redo"
+                      className="p-1.5 rounded-lg text-zinc-300 hover:bg-white/10 disabled:opacity-30 cursor-pointer"
+                    >
+                      <Redo2 className="w-3.5 h-3.5" aria-hidden="true" />
+                    </button>
+
+                    <span className="w-px h-4 bg-white/15 mx-0.5" aria-hidden="true" />
+
+                    <button
+                      type="button"
+                      onClick={() => adjustZoom(-0.25)}
+                      disabled={zoom <= 0.5}
+                      aria-label="Zoom out"
+                      className="p-1.5 rounded-lg text-zinc-300 hover:bg-white/10 disabled:opacity-30 cursor-pointer"
+                    >
+                      <ZoomOut className="w-3.5 h-3.5" aria-hidden="true" />
+                    </button>
+                    <button
+                      type="button"
+                      onClick={resetView}
+                      title="Reset zoom & pan to Fit"
+                      className="px-1.5 py-1 rounded-lg text-[11px] font-mono font-semibold text-zinc-200 hover:bg-white/10 tabular-nums cursor-pointer min-w-[44px] text-center"
+                    >
+                      {Math.round(zoom * 100)}%
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => adjustZoom(0.25)}
+                      disabled={zoom >= 5}
+                      aria-label="Zoom in"
+                      className="p-1.5 rounded-lg text-zinc-300 hover:bg-white/10 disabled:opacity-30 cursor-pointer"
+                    >
+                      <ZoomIn className="w-3.5 h-3.5" aria-hidden="true" />
+                    </button>
+                    {(zoom !== 1 || pan.x !== 0 || pan.y !== 0) && (
+                      <button
+                        type="button"
+                        onClick={resetView}
+                        title="Fit to screen"
+                        aria-label="Fit to screen"
+                        className="p-1.5 rounded-lg text-blue-400 hover:bg-white/10 cursor-pointer"
+                      >
+                        <Maximize2 className="w-3.5 h-3.5" aria-hidden="true" />
+                      </button>
+                    )}
+                  </div>
+                </div>
+              )}
+
+              {/* Contextual Brush Sub-Bar when Erase or Restore is active */}
+              {alphaMask && !isProcessing && (toolMode === 'erase' || toolMode === 'restore') && !compareMode && (
+                <div className="flex flex-wrap items-center justify-between gap-3 bg-zinc-900/70 border border-white/10 rounded-xl px-3 py-2 text-[11px] text-zinc-300 animate-scale-in">
+                  <div className="flex items-center gap-2 flex-1 min-w-[150px]">
+                    <span className="font-semibold shrink-0">Brush</span>
+                    <input
+                      type="range"
+                      min={6}
+                      max={120}
+                      value={brushSize}
+                      onChange={(e) => setBrushSize(Number(e.target.value))}
+                      className="flex-1"
+                    />
+                    <span className="font-mono text-zinc-400 w-7 text-right">{brushSize}</span>
+                  </div>
+
+                  <div className="flex items-center gap-3">
+                    <label className="inline-flex items-center gap-1.5 cursor-pointer">
+                      <input
+                        type="checkbox"
+                        checked={softBrush}
+                        onChange={(e) => setSoftBrush(e.target.checked)}
+                        className="accent-blue-500 rounded"
+                      />
+                      <span>Soft edge</span>
+                    </label>
+
+                    {toolMode === 'restore' && backdrop === 'transparent' && (
+                      <label className="inline-flex items-center gap-1.5 cursor-pointer">
+                        <input
+                          type="checkbox"
+                          checked={showGhostOriginal}
+                          onChange={(e) => setShowGhostOriginal(e.target.checked)}
+                          className="accent-emerald-500 rounded"
+                        />
+                        <span>Ghost guide</span>
+                      </label>
+                    )}
+
+                    {strokes.length > 0 && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setStrokes([]);
+                          setRedoStrokes([]);
+                        }}
+                        className="text-rose-400 hover:underline font-semibold cursor-pointer"
+                      >
+                        Clear edits
+                      </button>
+                    )}
+                  </div>
+                </div>
+              )}
+
+              {/* Interactive Viewport */}
+              <div
+                ref={viewportRef}
+                onPointerDown={onViewportPointerDown}
+                onPointerMove={onViewportPointerMove}
+                onPointerUp={onViewportPointerUp}
+                onPointerCancel={onViewportPointerUp}
+                onPointerLeave={() =>
+                  setHoverCursor((c) => (c.visible ? { ...c, visible: false } : c))
+                }
+                onWheel={onViewportWheel}
+                className={`relative w-full h-[380px] sm:h-[440px] rounded-2xl bg-zinc-900/90 border border-white/10 overflow-hidden flex items-center justify-center touch-none ${
+                  effectiveTool === 'pan'
+                    ? 'cursor-grab active:cursor-grabbing'
+                    : 'cursor-none'
+                }`}
+              >
                 {isProcessing ? (
-                  <div className="max-w-sm w-full text-center space-y-4 py-10">
+                  <div className="max-w-sm w-full text-center space-y-4 px-6">
                     <Loader2 className="w-9 h-9 animate-spin text-blue-400 mx-auto" aria-hidden="true" />
                     <div className="space-y-1.5">
                       <p className="text-sm font-semibold text-white">
@@ -867,70 +1510,101 @@ export default function BackgroundRemoverTool() {
                       </p>
                     </div>
                   </div>
-                ) : outputUrl ? (
+                ) : alphaMask ? (
                   <>
                     <div
-                      style={backdrop === 'transparent' ? checkerboardStyle : undefined}
-                      className="relative inline-block max-w-full rounded-xl overflow-hidden shadow-2xl ring-1 ring-white/10"
+                      style={{
+                        transform: `translate(${pan.x}px, ${pan.y}px) scale(${zoom})`,
+                        transformOrigin: 'center center',
+                        ...(backdrop === 'transparent' ? checkerboardStyle : {}),
+                      }}
+                      className="relative rounded-lg overflow-hidden shadow-2xl ring-1 ring-white/15"
                     >
-                      <img
-                        src={outputUrl}
-                        alt="Background removed cutout"
-                        className="block max-h-[60vh] max-w-full w-auto h-auto"
+                      <canvas
+                        ref={displayCanvasRef}
+                        style={{
+                          width: aspectRatio >= 1 ? 'min(82vw, 480px)' : 'auto',
+                          height: aspectRatio >= 1 ? 'auto' : '380px',
+                          maxWidth: '520px',
+                          maxHeight: '400px',
+                        }}
+                        className="block object-contain pointer-events-none"
                       />
-
-                      {/* Interactive Before / After Overlay */}
-                      {compareMode && sourcePreviewUrl && !autoTrim && (
-                        <>
-                          <div
-                            style={{ clipPath: `inset(0 ${100 - splitPct}% 0 0)` }}
-                            className="pointer-events-none absolute inset-0"
-                          >
-                            <img
-                              src={sourcePreviewUrl}
-                              alt="Original before removal"
-                              className="w-full h-full object-contain block"
-                            />
-                          </div>
-                          <div
-                            style={{ left: `${splitPct}%` }}
-                            className="pointer-events-none absolute top-0 bottom-0 w-0.5 bg-blue-500 shadow"
-                          />
-                          <span className="pointer-events-none absolute top-2 left-2 px-2 py-0.5 rounded bg-zinc-950/75 text-white text-[10px] font-bold">
-                            Before
-                          </span>
-                          <span className="pointer-events-none absolute top-2 right-2 px-2 py-0.5 rounded bg-blue-600/90 text-white text-[10px] font-bold">
-                            After
-                          </span>
-                        </>
-                      )}
                     </div>
 
-                    {compareMode && !autoTrim && (
-                      <div className="w-full max-w-xs flex items-center gap-2 text-[11px] text-zinc-400">
-                        <span>Before</span>
-                        <input
-                          type="range"
-                          min={0}
-                          max={100}
-                          value={splitPct}
-                          onChange={(e) => setSplitPct(Number(e.target.value))}
-                          className="flex-1"
-                        />
-                        <span>After</span>
-                      </div>
+                    {/* Live Brush Ring Cursor */}
+                    {hoverCursor.visible && effectiveTool !== 'pan' && (
+                      <div
+                        style={{
+                          left: `${hoverCursor.x}px`,
+                          top: `${hoverCursor.y}px`,
+                          width: `${hoverCursor.diameter}px`,
+                          height: `${hoverCursor.diameter}px`,
+                          transform: 'translate(-50%, -50%)',
+                        }}
+                        className={`pointer-events-none absolute rounded-full border-2 shadow-sm ${
+                          effectiveTool === 'erase'
+                            ? 'border-rose-500 bg-rose-500/15'
+                            : 'border-emerald-400 bg-emerald-500/15'
+                        }`}
+                      />
+                    )}
+
+                    {/* Compare Labels */}
+                    {compareMode && (
+                      <>
+                        <span className="pointer-events-none absolute top-3 left-3 px-2 py-0.5 rounded bg-zinc-950/80 text-white text-[10px] font-bold">
+                          Before
+                        </span>
+                        <span className="pointer-events-none absolute top-3 right-3 px-2 py-0.5 rounded bg-blue-600/90 text-white text-[10px] font-bold">
+                          After
+                        </span>
+                      </>
                     )}
                   </>
                 ) : null}
               </div>
 
-              {outputBlob && outputDims.w > 0 && (
+              {/* Compare Slider */}
+              {compareMode && alphaMask && !isProcessing && (
+                <div className="flex items-center gap-2 text-[11px] text-zinc-400 px-1">
+                  <span>Before</span>
+                  <input
+                    type="range"
+                    min={0}
+                    max={100}
+                    value={splitPct}
+                    onChange={(e) => setSplitPct(Number(e.target.value))}
+                    className="flex-1"
+                  />
+                  <span>After</span>
+                </div>
+              )}
+
+              {/* Bottom Resolution & Size Strip */}
+              {outputDims.w > 0 && (
                 <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-zinc-400 tabular-nums">
                   <span>
-                    Full Resolution: <strong className="text-zinc-200">{outputDims.w}×{outputDims.h} px</strong>
+                    Resolution:{' '}
+                    <strong className="text-zinc-200">
+                      {outputDims.w}×{outputDims.h} px
+                    </strong>
+                    {strokes.length > 0
+                      ? ` · ${strokes.length} manual ${strokes.length === 1 ? 'edit' : 'edits'}`
+                      : ''}
                   </span>
                   <span>
-                    Output Size: <strong className="text-zinc-200">{formatFileSize(outputBlob.size)}</strong> · {ext.toUpperCase()}
+                    {outputBlob ? (
+                      <>
+                        Output:{' '}
+                        <strong className="text-zinc-200">
+                          {formatFileSize(outputBlob.size)}
+                        </strong>{' '}
+                        · {ext.toUpperCase()}
+                      </>
+                    ) : (
+                      'Updating...'
+                    )}
                   </span>
                 </div>
               )}
@@ -1002,7 +1676,9 @@ export default function BackgroundRemoverTool() {
                     <div className="space-y-1 pt-1 animate-scale-in">
                       <div className="flex justify-between text-xs text-zinc-600">
                         <span>Background Bokeh Blur</span>
-                        <span className="font-mono font-semibold text-zinc-900">{blurStrength}px</span>
+                        <span className="font-mono font-semibold text-zinc-900">
+                          {blurStrength}px
+                        </span>
                       </div>
                       <input
                         type="range"
@@ -1020,7 +1696,10 @@ export default function BackgroundRemoverTool() {
                 <div className="space-y-3 pt-3 border-t border-zinc-200/80">
                   <div className="flex items-center justify-between">
                     <span className="inline-flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-zinc-400">
-                      <SlidersHorizontal className="w-3.5 h-3.5 text-blue-600" aria-hidden="true" />
+                      <SlidersHorizontal
+                        className="w-3.5 h-3.5 text-blue-600"
+                        aria-hidden="true"
+                      />
                       Edge Refinement
                     </span>
                     <button
@@ -1074,7 +1753,7 @@ export default function BackgroundRemoverTool() {
                     <label className="flex items-center justify-between gap-2 text-xs font-semibold text-zinc-700 cursor-pointer pt-1">
                       <span className="inline-flex items-center gap-1.5">
                         <Scissors className="w-3.5 h-3.5 text-blue-600" aria-hidden="true" />
-                        Auto-trim empty transparent margins
+                        Auto-trim empty margins on download
                       </span>
                       <input
                         type="checkbox"
@@ -1126,13 +1805,17 @@ export default function BackgroundRemoverTool() {
               <div className="space-y-2.5 pt-3 border-t border-zinc-200/80">
                 <button
                   type="button"
-                  disabled={!outputBlob || isProcessing}
+                  disabled={!outputBlob || isProcessing || isEncodingExport}
                   onClick={() => outputBlob && triggerDownload(outputBlob, downloadFileName)}
                   className="btn-studio-accent w-full py-3 px-5 rounded-xl disabled:opacity-40 text-xs sm:text-sm font-semibold inline-flex items-center justify-center gap-2 cursor-pointer"
                 >
-                  <Download className="w-4 h-4" aria-hidden="true" />
+                  {isEncodingExport ? (
+                    <Loader2 className="w-4 h-4 animate-spin" aria-hidden="true" />
+                  ) : (
+                    <Download className="w-4 h-4" aria-hidden="true" />
+                  )}
                   <span>
-                    Download Full-Res {ext.toUpperCase()}
+                    Download {ext.toUpperCase()}
                     {outputBlob ? ` (${formatFileSize(outputBlob.size)})` : ''}
                   </span>
                 </button>
@@ -1179,8 +1862,8 @@ export default function BackgroundRemoverTool() {
           <div className="max-w-2xl w-full rounded-2xl border border-emerald-500/25 bg-emerald-50/70 dark:bg-emerald-950/20 px-4 py-3 text-xs text-zinc-700 dark:text-zinc-300 leading-relaxed animate-scale-in">
             <strong>How local browser AI works:</strong> On your very first visit, your browser
             downloads and caches the open-source Apache-2.0 MODNet neural weights (~25 MB) locally.
-            Every photo you select is segmented directly on your own GPU (WebGPU) or CPU (WASM) —
-            zero pixels are ever uploaded, and after the first download it even works offline.
+            Every photo you select is segmented directly on your own device — zero pixels are ever
+            uploaded, and after the first download it even works offline.
           </div>
         )}
       </div>
