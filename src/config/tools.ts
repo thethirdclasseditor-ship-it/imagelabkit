@@ -26,6 +26,7 @@ export const TOOL_STATUS: Record<string, ToolStatus> = {
   '/organize-pdf': 'live',
 
   // Image & Text Studio
+  '/remove-background': 'live',
   '/exam-photo-validator': 'live',
   '/image-to-text': 'live',
   '/merge-images': 'live',
@@ -36,7 +37,6 @@ export const TOOL_STATUS: Record<string, ToolStatus> = {
   '/watermark-image': 'live',
   '/blur-image': 'live',
   '/exif-remover': 'live',
-  '/remove-background': 'hidden',
   '/photo-enhancer': 'hidden',
 
   // Graphics & Generators
@@ -51,9 +51,9 @@ export const TOOL_STATUS: Record<string, ToolStatus> = {
 /** Optional slim site-wide announcement banner (set enabled: true to display) */
 export const SITE_BANNER = {
   enabled: false,
-  text: 'New: Exam/Visa Photo Validator, CR80 PVC ID Cutter & 4×6 Shipping Label Cropper are live.',
-  href: '/exam-photo-validator',
-  ctaLabel: 'Try Validator',
+  text: 'New: Free Full-Res Local AI Background Remover — No Login, No Limits, 0 Bytes Uploaded.',
+  href: '/remove-background',
+  ctaLabel: 'Try BG Remover',
 };
 
 export function getToolStatus(href: string): ToolStatus {
