@@ -1,75 +1,148 @@
 ---
+import { Icon } from 'astro-icon/components';
 import Layout from '../layouts/Layout.astro';
+import BackgroundRemoverTool from '../components/BackgroundRemoverTool';
 
-const title = 'AI Background Remover (Coming Soon) | ImageLabKit';
+const siteBase = Astro.site?.toString().replace(/\/$/, '') ?? 'https://imagelabkit.com';
+const pageUrl = `${siteBase}/remove-background`;
+
+const title = 'Free AI Background Remover Online — Full Resolution, No Login & Private | ImageLabKit';
 const description =
-  'ImageLabKit AI Background Remover is upgrading to instant studio-grade cloud cutouts with zero browser model downloads. Coming soon.';
+  'Remove image backgrounds at full original resolution locally in your browser using WebGPU & WebAssembly AI. Transparent PNG, pure white passport/product backdrops, portrait blur, unlimited free cutouts, zero signup, and 0 bytes uploaded.';
+
+const faqs = [
+  {
+    q: 'Is this truly free at full resolution with no daily limit or login?',
+    a: 'Yes. Unlike cloud background removers that lock HD/4K downloads behind paid subscriptions, cap you at 5 cutouts per day, or force account signups, ImageLabKit runs open-source AI directly on your device—so you get unlimited full-resolution transparent PNGs with zero watermarks.',
+  },
+  {
+    q: 'Why does the first image take a few seconds to load?',
+    a: 'On your very first use, your browser downloads and caches the Apache-2.0 MODNet neural weights (~25 MB) locally. Every photo after that uses the cached local model and cuts out in seconds—even if you disconnect from the internet.',
+  },
+  {
+    q: 'Can I change the background to pure white for passport or e-commerce photos?',
+    a: 'Yes. Once your cutout finishes, switch Studio Backdrop to "Solid Color" and pick Pure White (#FFFFFF), ID Studio Blue, Light Grey, or any custom color—or choose "Blur BG" for a natural portrait bokeh effect without re-running the AI.',
+  },
+  {
+    q: 'Are my personal portraits or product photos uploaded to any server?',
+    a: 'Never. Neural segmentation executes strictly inside your browser GPU (WebGPU) or CPU (WebAssembly). Zero pixels of your photo are ever sent to any server.',
+  },
+];
+
+const softwareSchema = {
+  '@context': 'https://schema.org',
+  '@type': 'WebApplication',
+  name: 'ImageLabKit Free Local AI Background Remover',
+  url: pageUrl,
+  applicationCategory: 'DesignApplication',
+  operatingSystem: 'All (Web Browser)',
+  browserRequirements: 'Requires HTML5 Canvas, JavaScript, and WebGPU or WebAssembly',
+  featureList: [
+    'Unlimited full-resolution AI background removal with zero login or paywalls',
+    '100% local client-side WebGPU and WebAssembly neural inference (MODNet)',
+    'Real-time studio backdrop swapper: transparent PNG, pure white, ID blue, custom color, and portrait bokeh blur',
+    'Live edge tightness, feathering, auto-trim transparent margins, and Before/After comparison slider',
+    'Export lossless PNG, compact WEBP, or JPG with solid backdrop',
+    'Supports JPG, PNG, WEBP, AVIF, BMP, and iPhone HEIC photos privately',
+  ],
+  offers: { '@type': 'Offer', price: '0', priceCurrency: 'USD' },
+  description,
+};
+
+const breadcrumbSchema = {
+  '@context': 'https://schema.org',
+  '@type': 'BreadcrumbList',
+  itemListElement: [
+    { '@type': 'ListItem', position: 1, name: 'Home', item: siteBase },
+    { '@type': 'ListItem', position: 2, name: 'AI Background Remover', item: pageUrl },
+  ],
+};
 ---
 
-<Layout title={title} description={description} noindex={true}>
-  <article class="max-w-4xl mx-auto px-4 sm:px-6 pt-8 sm:pt-12 pb-16 animate-fade-up">
-    <div class="studio-card rounded-3xl p-8 sm:p-14 text-center space-y-6">
-      <div class="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-amber-500/12 border border-amber-500/25 text-amber-700 dark:text-amber-300 text-xs font-bold tracking-wide uppercase">
-        <span class="w-2 h-2 rounded-full bg-amber-500 animate-pulse"></span>
-        Coming Soon
-      </div>
+<Layout
+  title={title}
+  description={description}
+  schemas={[softwareSchema, breadcrumbSchema]}
+>
+  <article class="max-w-6xl mx-auto px-4 sm:px-6 pt-7 sm:pt-11 pb-12">
+    <nav aria-label="Breadcrumb" class="text-xs text-zinc-500 mb-6 flex items-center gap-1.5">
+      <a href="/" class="hover:text-zinc-950 dark:hover:text-white transition">Home</a>
+      <span class="opacity-40">/</span>
+      <span class="text-zinc-700 font-medium">AI Background Remover</span>
+    </nav>
 
-      <div class="w-16 h-16 rounded-2xl bg-blue-600/10 border border-blue-500/20 text-blue-600 dark:text-blue-400 flex items-center justify-center mx-auto">
-        <svg class="w-8 h-8" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-          <path d="m12 3-1.912 5.813a2 2 0 0 1-1.275 1.275L3 12l5.813 1.912a2 2 0 0 1 1.275 1.275L12 21l1.912-5.813a2 2 0 0 1 1.275-1.275L21 12l-5.813-1.912a2 2 0 0 1-1.275-1.275L12 3Z" />
-        </svg>
-      </div>
+    <header class="text-center max-w-2xl mx-auto mb-9 animate-fade-up">
+      <h1 class="text-3xl sm:text-5xl font-extrabold tracking-tight text-zinc-950 leading-[1.1]">
+        AI Background Remover
+      </h1>
+      <p class="text-zinc-500 mt-3 text-sm sm:text-base font-medium">
+        Full-resolution transparent cutouts, white studio backdrops &amp; portrait blur locally in your browser — unlimited, no login, and 0 bytes uploaded.
+      </p>
+    </header>
 
-      <div class="max-w-xl mx-auto space-y-3">
-        <h1 class="text-3xl sm:text-4xl font-extrabold tracking-tight text-zinc-950 leading-[1.12]">
-          AI Background Remover
-        </h1>
-        <p class="text-sm sm:text-base text-zinc-500 leading-relaxed">
-          This tool is currently unavailable while we upgrade it to a faster, studio-grade cutout engine with crisp hair edges and zero heavy model downloads.
-        </p>
+    <BackgroundRemoverTool client:only="react">
+      <div
+        slot="fallback"
+        class="studio-card rounded-3xl min-h-[420px] flex flex-col items-center justify-center gap-3 p-8 text-center"
+      >
+        <div class="w-8 h-8 rounded-full border-2 border-blue-600 border-t-transparent animate-spin"></div>
+        <p class="text-xs font-semibold text-zinc-500">Loading Local AI Background Remover...</p>
       </div>
+    </BackgroundRemoverTool>
 
-      <div class="grid sm:grid-cols-3 gap-3 max-w-2xl mx-auto pt-2 text-left">
-        <div class="rounded-2xl border border-zinc-200/80 bg-zinc-50/70 p-4">
-          <p class="text-xs font-bold text-zinc-900">1–2 Second Cutouts</p>
-          <p class="text-[11.5px] text-zinc-500 mt-1">Instant HD processing with zero waiting for browser weights.</p>
+    <div class="max-w-4xl mx-auto mt-16 space-y-10">
+      <section class="grid sm:grid-cols-3 gap-4">
+        <div class="studio-card rounded-2xl p-5">
+          <h2 class="font-bold text-zinc-950 text-sm">Full-Res · Zero Paywalls</h2>
+          <p class="text-xs text-zinc-500 mt-1.5 leading-relaxed">
+            No 0.25 MP preview caps, no 5-per-day meters, and no forced accounts. Export crisp full-resolution PNG or WEBP cutouts freely.
+          </p>
         </div>
-        <div class="rounded-2xl border border-zinc-200/80 bg-zinc-50/70 p-4">
-          <p class="text-xs font-bold text-zinc-900">Clean Hair &amp; Product Edges</p>
-          <p class="text-[11.5px] text-zinc-500 mt-1">Studio precision for portraits, e-commerce shots, and logos.</p>
+        <div class="studio-card rounded-2xl p-5">
+          <h2 class="font-bold text-zinc-950 text-sm">Instant Studio Backdrops</h2>
+          <p class="text-xs text-zinc-500 mt-1.5 leading-relaxed">
+            Swap in pure white (#FFFFFF) for passport or e-commerce listings, studio blue, or natural bokeh blur in real time.
+          </p>
         </div>
-        <div class="rounded-2xl border border-zinc-200/80 bg-zinc-50/70 p-4">
-          <p class="text-xs font-bold text-zinc-900">Custom Backdrops</p>
-          <p class="text-[11.5px] text-zinc-500 mt-1">Transparent PNG, solid colors, and 300×300 portrait export.</p>
+        <div class="studio-card rounded-2xl p-5">
+          <h2 class="font-bold text-zinc-950 text-sm">On-Device WebGPU / WASM AI</h2>
+          <p class="text-xs text-zinc-500 mt-1.5 leading-relaxed">
+            Your portraits, ID photos, and product shots stay 100% inside browser memory—private by design and cached locally after the first run.
+          </p>
         </div>
-      </div>
+      </section>
 
-      <div class="pt-4 border-t border-zinc-200/80 space-y-3">
-        <p class="text-xs font-semibold text-zinc-500">Available right now in ImageLabKit</p>
-        <div class="flex flex-wrap items-center justify-center gap-2.5">
-          <a href="/" class="btn-studio-accent px-5 py-2.5 rounded-xl text-xs sm:text-sm font-semibold">
-            Convert &amp; Compress
-          </a>
-          <a
-            href="/crop-image"
-            class="px-4 py-2.5 rounded-xl border border-zinc-200 bg-white hover:bg-zinc-100 text-xs sm:text-sm font-semibold text-zinc-700 transition"
-          >
-            Crop &amp; Rotate
-          </a>
-          <a
-            href="/image-to-text"
-            class="px-4 py-2.5 rounded-xl border border-zinc-200 bg-white hover:bg-zinc-100 text-xs sm:text-sm font-semibold text-zinc-700 transition"
-          >
-            Image to Text (OCR)
-          </a>
-          <a
-            href="/merge-pdf"
-            class="px-4 py-2.5 rounded-xl border border-zinc-200 bg-white hover:bg-zinc-100 text-xs sm:text-sm font-semibold text-zinc-700 transition"
-          >
-            PDF Suite
-          </a>
+      <section>
+        <h2 class="text-lg font-bold text-zinc-950 mb-4">Questions</h2>
+        <div class="divide-y divide-zinc-200/80 studio-card rounded-3xl overflow-hidden">
+          {faqs.map((faq) => (
+            <details class="group px-6 py-4">
+              <summary class="flex items-center justify-between gap-4 font-semibold text-sm text-zinc-900 cursor-pointer list-none">
+                <span>{faq.q}</span>
+                <Icon
+                  name="lucide:chevron-down"
+                  class="w-4 h-4 text-zinc-400 shrink-0 group-open:rotate-180 transition-transform duration-200"
+                  aria-hidden="true"
+                />
+              </summary>
+              <p class="text-xs sm:text-[13.5px] text-zinc-500 mt-2.5 leading-relaxed pr-6">
+                {faq.a}
+              </p>
+            </details>
+          ))}
         </div>
-      </div>
+      </section>
+
+      <nav aria-label="Related Photo Tools" class="pt-4">
+        <h2 class="text-sm font-bold text-zinc-900 mb-3">Related photo &amp; ID tools</h2>
+        <div class="flex flex-wrap gap-2">
+          <a href="/exam-photo-validator" class="px-3.5 py-2 rounded-xl bg-white border border-zinc-200/90 text-xs font-semibold text-zinc-600 hover:text-zinc-950 transition">Exam &amp; Visa Photo Validator</a>
+          <a href="/passport-photo-sheet" class="px-3.5 py-2 rounded-xl bg-white border border-zinc-200/90 text-xs font-semibold text-zinc-600 hover:text-zinc-950 transition">Passport Photo Print Sheet</a>
+          <a href="/crop-image" class="px-3.5 py-2 rounded-xl bg-white border border-zinc-200/90 text-xs font-semibold text-zinc-600 hover:text-zinc-950 transition">Visual Crop &amp; Rotate</a>
+          <a href="/image-compressor" class="px-3.5 py-2 rounded-xl bg-white border border-zinc-200/90 text-xs font-semibold text-zinc-600 hover:text-zinc-950 transition">Image Compressor</a>
+          <a href="/watermark-image" class="px-3.5 py-2 rounded-xl bg-white border border-zinc-200/90 text-xs font-semibold text-zinc-600 hover:text-zinc-950 transition">Batch Watermark</a>
+        </div>
+      </nav>
     </div>
   </article>
 </Layout>
