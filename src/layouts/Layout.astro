@@ -82,6 +82,7 @@ const rawNavMenus: { label: string; items: Omit<NavItem, 'soon'>[] }[] = [
   {
     label: 'Image & Text',
     items: [
+      { name: 'AI Background Remover', desc: 'Instant studio-grade cutouts', href: '/remove-background', icon: 'lucide:sparkles' },
       { name: 'Exam & Visa Photo Validator', desc: 'Teletalk, UPSC, NEET & DS-160 auto-fix', href: '/exam-photo-validator', icon: 'lucide:user-check' },
       { name: 'Image to Text (OCR)', desc: 'Extract English & বাংলা text', href: '/image-to-text', icon: 'lucide:scan-text' },
       { name: 'Merge Images (NID A4)', desc: 'Side-by-side, vertical & ID front-back', href: '/merge-images', icon: 'lucide:image-plus' },
@@ -92,7 +93,6 @@ const rawNavMenus: { label: string; items: Omit<NavItem, 'soon'>[] }[] = [
       { name: 'Batch Watermark', desc: 'Text, logos & tiled stamps', href: '/watermark-image', icon: 'lucide:stamp' },
       { name: 'Privacy Blur & Redact', desc: 'Pixelate or blackout faces & IDs', href: '/blur-image', icon: 'lucide:eye-off' },
       { name: 'EXIF Metadata Remover', desc: 'Inspect & wipe GPS/camera tags', href: '/exif-remover', icon: 'lucide:shield-check' },
-      { name: 'AI Background Remover', desc: 'Instant studio-grade cutouts', href: '/remove-background', icon: 'lucide:sparkles' },
       { name: 'AI Photo Enhancer', desc: 'HD detail restoration', href: '/photo-enhancer', icon: 'lucide:sliders-horizontal' },
     ],
   },
@@ -309,12 +309,11 @@ const navMenus: { label: string; items: NavItem[] }[] = rawNavMenus.map((menu) =
 
         <div class="flex items-center gap-2 shrink-0">
           <a
-            href="/image-to-text"
+            href="/remove-background"
             class="btn-studio-primary inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs sm:text-[13px] font-semibold"
           >
-            <Icon name="lucide:scan-text" class="w-3.5 h-3.5" aria-hidden="true" />
-            <span class="hidden sm:inline">Image to Text</span>
-            <span class="sm:hidden">AI OCR</span>
+            <Icon name="lucide:sparkles" class="w-3.5 h-3.5" aria-hidden="true" />
+            <span>Remove BG</span>
           </a>
 
           <button
