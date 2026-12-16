@@ -1,0 +1,70 @@
+---
+import { TOOL_GUIDES } from '../data/toolGuides';
+
+interface Props {
+  slug: string;
+}
+
+const { slug } = Astro.props;
+const guide = TOOL_GUIDES[slug];
+const headingId = `tool-guide-${slug}`;
+---
+
+{
+  guide && (
+    <section aria-labelledby={headingId} class="space-y-4">
+      <div class="studio-card rounded-3xl p-6 sm:p-8">
+        <h2 id={headingId} class="text-lg font-bold text-zinc-950">
+          {guide.heading}
+        </h2>
+        <div class="mt-3 space-y-3 text-sm text-zinc-600 leading-relaxed">
+          {guide.overview.map((paragraph) => (
+            <p>{paragraph}</p>
+          ))}
+        </div>
+      </div>
+
+      <div class="grid md:grid-cols-2 gap-4">
+        <div class="studio-card rounded-2xl p-5 sm:p-6">
+          <h3 class="font-bold text-zinc-950 text-sm">How to use it</h3>
+          <ol class="mt-3 list-decimal pl-5 space-y-2 text-xs sm:text-[13.5px] text-zinc-600 leading-relaxed">
+            {guide.steps.map((step) => (
+              <li>{step}</li>
+            ))}
+          </ol>
+        </div>
+        <div class="studio-card rounded-2xl p-5 sm:p-6">
+          <h3 class="font-bold text-zinc-950 text-sm">Supported formats &amp; limits</h3>
+          <ul class="mt-3 list-disc pl-5 space-y-2 text-xs sm:text-[13.5px] text-zinc-600 leading-relaxed">
+            {guide.specs.map((spec) => (
+              <li>{spec}</li>
+            ))}
+          </ul>
+        </div>
+      </div>
+
+      <div class="studio-card rounded-3xl p-6 sm:p-8">
+        <h3 class="font-bold text-zinc-950 text-sm">Common use cases</h3>
+        <ul class="mt-3 grid sm:grid-cols-2 gap-x-8 gap-y-3 text-xs sm:text-[13.5px] text-zinc-600 leading-relaxed">
+          {guide.useCases.map((item) => (
+            <li>
+              <strong class="font-semibold text-zinc-900">{item.title}.</strong> {item.text}
+            </li>
+          ))}
+        </ul>
+      </div>
+
+      <div class="studio-card rounded-3xl p-6 sm:p-8">
+        <h3 class="font-bold text-zinc-950 text-sm">Troubleshooting</h3>
+        <dl class="mt-3 space-y-3 text-xs sm:text-[13.5px] leading-relaxed">
+          {guide.troubleshooting.map((item) => (
+            <div>
+              <dt class="font-semibold text-zinc-900">{item.problem}</dt>
+              <dd class="text-zinc-600 mt-0.5">{item.fix}</dd>
+            </div>
+          ))}
+        </dl>
+      </div>
+    </section>
+  )
+}
