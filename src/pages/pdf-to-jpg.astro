@@ -1,6 +1,7 @@
 ---
 import Layout from '../layouts/Layout.astro';
 import PdfSuiteTool from '../components/PdfSuiteTool';
+import ToolGuide from '../components/ToolGuide.astro';
 
 const siteBase = Astro.site?.toString().replace(/\/$/, '') ?? 'https://imagelabkit.com';
 const pageUrl = `${siteBase}/pdf-to-jpg`;
@@ -79,6 +80,8 @@ const faqSchema = {
     <PdfSuiteTool client:load mode="pdf-to-jpg" />
 
     <div class="max-w-4xl mx-auto mt-16 space-y-10">
+      <ToolGuide slug="pdf-to-jpg" />
+
       <section>
         <h2 class="text-lg font-bold text-zinc-950 mb-4">Questions</h2>
         <div class="divide-y divide-zinc-200/80 studio-card rounded-3xl overflow-hidden">
