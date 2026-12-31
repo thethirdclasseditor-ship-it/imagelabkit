@@ -20,7 +20,7 @@ interface Props {
 const { title, description, schemas = [], noindex = false } = Astro.props;
 const siteBase = Astro.site?.toString().replace(/\/$/, '') ?? 'https://imagelabkit.com';
 const canonicalUrl = Astro.site
-  ? new URL(Astro.url.pathname.replace(/\/+$/, '') || '/', Astro.site).toString()
+  ? new URL(Astro.url.pathname.replace(/\.html$/, '').replace(/\/+$/, '') || '/', Astro.site).toString()
   : Astro.url.href;
 
 // Optional privacy-first cookieless analytics (only injected when configured in Cloudflare env vars)
@@ -206,12 +206,7 @@ const navMenus: { label: string; items: NavItem[] }[] = rawNavMenus.map((menu) =
       ></script>
     )}
 
-    <script
-      is:inline
-      async
-      src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-8103770010904697"
-      crossorigin="anonymous"
-    ></script>
+    <meta name="monetag" content="3ba55fd60135fc6700dedcf9cc8cb26b" />
   </head>
 
   <body class="studio-canvas min-h-screen flex flex-col text-zinc-950 transition-colors duration-200">
