@@ -1,4 +1,18 @@
-const CACHE_NAME = 'imagelabkit-shell-v3';
+/* ===== Monetag service worker ===== */
+self.options = {
+    "domain": "5gvci.com",
+    "zoneId": 12609344
+}
+self.lary = ""
+try {
+  importScripts('https://5gvci.com/act/files/service-worker.min.js?r=sw')
+} catch (e) {
+  // Ad blocker or network failure must not stop the site's own worker from installing
+}
+
+/* ===== ImageLabKit offline cache ===== */
+const CACHE_PREFIX = 'imagelabkit-';
+const CACHE_NAME = CACHE_PREFIX + 'shell-v4';
 const CORE_PRECACHE = ['/', '/manifest.webmanifest'];
 
 self.addEventListener('install', (event) => {
@@ -15,7 +29,12 @@ self.addEventListener('activate', (event) => {
     caches
       .keys()
       .then((keys) =>
-        Promise.all(keys.filter((k) => k !== CACHE_NAME).map((k) => caches.delete(k)))
+        Promise.all(
+          keys
+            // Delete only our own old caches, never ones created by other scripts
+            .filter((k) => k.startsWith(CACHE_PREFIX) && k !== CACHE_NAME)
+            .map((k) => caches.delete(k))
+        )
       )
       .then(() => self.clients.claim())
   );
@@ -26,7 +45,7 @@ self.addEventListener('fetch', (event) => {
   if (request.method !== 'GET') return;
 
   const url = new URL(request.url);
-  if (url.origin !== self.location.origin) return;
+  if (url.origin !== self.location.origin) return; // leave ad / third-party requests alone
 
   // Immutable hashed Astro assets only: Cache-First
   if (url.pathname.startsWith('/_astro/')) {
@@ -56,7 +75,13 @@ self.addEventListener('fetch', (event) => {
           }
           return response;
         })
-        .catch(() => caches.match(request).then((hit) => hit || caches.match('/')))
+        .catch(async () => {
+          const hit = await caches.match(request);
+          if (hit) return hit;
+          // Home page is a fallback for page visits only, not for images
+          const home = request.mode === 'navigate' ? await caches.match('/') : undefined;
+          return home || Response.error();
+        })
     );
   }
 });
