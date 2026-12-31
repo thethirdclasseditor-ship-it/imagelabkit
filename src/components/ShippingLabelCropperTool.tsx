@@ -203,7 +203,7 @@ export default function ShippingLabelCropperTool() {
   const fileInputRef = useRef<HTMLInputElement>(null);
   const stageRef = useRef<HTMLDivElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
-  const pdfProxiesRef = useRef>(new Map());
+  const pdfProxiesRef = useRef<Map<string, any>>(new Map());
   const dragDepthRef = useRef<number>(0);
   const dragOpRef = useRef<{
     mode: 'move' | 'resize';
